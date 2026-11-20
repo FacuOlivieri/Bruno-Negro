@@ -3,6 +3,50 @@ services:
     build: ./eureka-server
     ports:
       - "8761:8761"
+  client-service:
+    build: ./client-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_clientes?createDatabaseIfNotExist=true&serverTimezone=UTC
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+  sale-service:
+    build: ./sale-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_ventas?createDatabaseIfNotExist=true&serverTimezone=UTC
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+  product-service:
+    build: ./product-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_productos?createDatabaseIfNotExist=true&serverTimezone=UTC
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+  cart-service:
+    build: ./cart-service
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_carritos?createDatabaseIfNotExist=true&serverTimezone=UTC
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
   mysql:
     image: mysql:8
     environment:
@@ -10,7 +54,7 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-p..." ]
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD}" ]
       interval: 5s
       timeout: 3s
       retries: 20
