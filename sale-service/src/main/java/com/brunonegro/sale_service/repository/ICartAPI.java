@@ -9,9 +9,9 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(name = "cart-service")
 public interface ICartAPI {
 
-    @GetMapping("/carts/find/{id}")
+    @GetMapping("/api/carts/find/{id}")
     public CartDTO findById(@PathVariable Long id);
 
-    @DeleteMapping("/carts/clear/{idCart}")
+    @DeleteMapping("/api/carts/clear/{idCart}")
     public void clear(@PathVariable Long idCart);
 }

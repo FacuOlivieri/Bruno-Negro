@@ -47,6 +47,15 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_started
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "8085:80"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+    depends_on:
+      eureka-server:
+        condition: service_started  
   mysql:
     image: mysql:8
     environment:
