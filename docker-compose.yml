@@ -3,16 +3,29 @@ services:
     build: ./eureka-server
     ports:
       - "8761:8761"
+  config-server:
+    build: ./config-server
+    ports:
+      - "8888:8888"
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+    depends_on:
+      eureka-server:
+        condition: service_started
   client-service:
     build: ./client-service
+    restart: on-failure
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_clientes?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      SPRING_CLOUD_CONFIG_URI: http://config-server:8888
       DB_PASSWORD: ${DB_PASSWORD}
     depends_on:
       mysql:
         condition: service_healthy
       eureka-server:
+        condition: service_started
+      config-server:
         condition: service_started
   sale-service:
     build: ./sale-service
