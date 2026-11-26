@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @FeignClient(name = "client-service")
 public interface IClientAPI {
 
-    @GetMapping("/clients/find/{id}")
+    @GetMapping("/api/clients/find/{id}")
     ClientDTO findById(@PathVariable long id);
 
 
