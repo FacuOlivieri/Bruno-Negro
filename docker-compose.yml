@@ -35,16 +35,7 @@ services:
       mysql:
         condition: service_healthy
       eureka-server:
-        condition: service_started
-  api-gateway:
-    build: ./api-gateway
-    ports:
-      - "8081:80"
-    environment:
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
-    depends_on:
-      eureka-server:
-        condition: service_started    
+        condition: service_started  
   cart-service:
     build: ./cart-service
     environment:

@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 @FeignClient(name = "product-service")
 public interface IProductAPI {
 
-    @GetMapping("products/find/{id}")
+    @GetMapping("/api/products/find/{id}")
     public ProductDTO findById(@PathVariable Long id);
 
 }
