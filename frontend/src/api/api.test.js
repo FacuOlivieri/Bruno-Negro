@@ -1,0 +1,114 @@
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { request } from './http';
+import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
+import { login, register } from './clients';
+
+// Solo se reemplaza fetch (la red); el resto es código real.
+function fakeNetwork(...replies) {
+  const calls = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, options = {}) => {
+    calls.push(`${options.method || 'GET'} ${url}`);
+    const [status, body] = replies.shift();
+    return new Response(body === undefined ? null : JSON.stringify(body), { status });
+  }));
+  return calls;
+}
+const cart = (over) => ({ idCart: 7, idUser: 1, productList: [], total: 0, ...over });
+afterEach(() => vi.unstubAllGlobals());
+
+describe('request', () => {
+  test('reads the error message from either field the services use', async () => {
+    fakeNetwork([404, { mensaje: 'No está' }]);
+    await expect(request('/x')).rejects.toMatchObject({ status: 404, message: 'No está' });
+  });
+  test('reports a network failure as status 0', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+    await expect(request('/x')).rejects.toMatchObject({ status: 0 });
+  });
+  test('accepts an empty 204 response', async () => {
+    fakeNetwork([204]);
+    await expect(request('/x', { method: 'DELETE' })).resolves.toBeNull();
+  });
+});
+
+describe('carts', () => {
+  const noCart = { message: 'No existe carrito para el usuario 1' };
+  test('does not mistake another 404 (a missing product) for a missing cart', async () => {
+    const calls = fakeNetwork([404, { message: 'No se encontro el producto 3' }]);
+    await expect(getOrCreateCart(1)).rejects.toMatchObject({ status: 404 });
+    expect(calls).toHaveLength(1);
+  });
+  test('creates a cart only when the client has none', async () => {
+    const calls = fakeNetwork([404, noCart], [201, cart()]);
+    expect((await getOrCreateCart(1)).idCart).toBe(7);
+    expect(calls).toEqual([
+      'GET /gw/cart-service/api/carts/find/user?idUser=1',
+      'POST /gw/cart-service/api/carts/create',
+    ]);
+  });
+  test('creates one cart when asked twice at the same time', async () => {
+    const calls = fakeNetwork([404, noCart], [201, cart()]);
+    await Promise.all([getOrCreateCart(1), getOrCreateCart(1)]);
+    expect(calls).toHaveLength(2);
+  });
+  test('reports a client without a cart as null, without creating one', async () => {
+    const calls = fakeNetwork([404, noCart]);
+    await expect(findCart(1)).resolves.toBeNull();
+    expect(calls).toHaveLength(1);
+  });
+  test('treats the fallback cart (idCart 0) as a failure', async () => {
+    fakeNetwork([200, cart({ idCart: 0 })]);
+    await expect(addToCart(7, 2, 1)).rejects.toThrow('No pudimos');
+  });
+  test('raises a quantity by adding the difference', async () => {
+    const calls = fakeNetwork([200, cart()]);
+    await changeQuantity(7, { idProduct: 2, productQuantity: 3 }, 5);
+    expect(calls).toEqual(['PUT /gw/cart-service/api/carts/add/7']);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ idProduct: 2, quantity: 2 });
+  });
+  test('lowers a quantity by removing and adding again', async () => {
+    const calls = fakeNetwork([200, cart()], [200, cart()]);
+    await changeQuantity(7, { idProduct: 2, productQuantity: 5 }, 3);
+    expect(calls).toEqual([
+      'DELETE /gw/cart-service/api/carts/delete/7/product/2',
+      'PUT /gw/cart-service/api/carts/add/7',
+    ]);
+  });
+  test('says the item was removed when the second step fails', async () => {
+    fakeNetwork([200, cart()], [500, {}]);
+    await expect(changeQuantity(7, { idProduct: 2, productQuantity: 5 }, 3))
+      .rejects.toMatchObject({ removed: { idProduct: 2, quantity: 3 } });
+  });
+  test('does nothing for the same or an invalid quantity', async () => {
+    const calls = fakeNetwork();
+    for (const q of [3, 0, -1, 1.5, NaN]) await changeQuantity(7, { idProduct: 2, productQuantity: 3 }, q);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe('clients', () => {
+  test('rejects wrong credentials without looking the client up', async () => {
+    const calls = fakeNetwork([202, false]);
+    await expect(login('a@b.com', 'x')).rejects.toThrow('incorrectos');
+    expect(calls).toHaveLength(1);
+  });
+  test('returns the client after a correct login', async () => {
+    fakeNetwork([202, true], [200, { idClient: 1 }]);
+    await expect(login('a@b.com', 'x')).resolves.toEqual({ idClient: 1 });
+  });
+  test('refuses to register an email that already exists', async () => {
+    const calls = fakeNetwork([200, { idClient: 1 }]);
+    await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ field: 'email' });
+    expect(calls).toHaveLength(1);
+  });
+  test('registers when the email is free', async () => {
+    fakeNetwork([404, {}], [201, { idClient: 2 }]);
+    await expect(register({ email: 'a+b@c.com' })).resolves.toEqual({ idClient: 2 });
+    expect(fetch.mock.calls[0][0]).toContain('email=a%2Bb%40c.com');
+  });
+  test('does not create the client when the lookup itself fails', async () => {
+    const calls = fakeNetwork([503, {}]);
+    await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ status: 503 });
+    expect(calls).toHaveLength(1);
+  });
+});

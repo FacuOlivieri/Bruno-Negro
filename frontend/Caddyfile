@@ -1,0 +1,15 @@
+# Local: http en el puerto 80. En el servidor, definir SITE_ADDRESS=tudominio.com para HTTPS automático.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle_path /gw/* {
+		reverse_proxy {$GATEWAY_UPSTREAM:api-gateway:80}
+	}
+
+	handle {
+		root * /srv
+		# Las rutas de React (/producto/3) devuelven index.html.
+		try_files {path} /index.html
+		file_server
+	}
+}

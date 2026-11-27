@@ -1,0 +1,40 @@
+import { useEffect } from 'react';
+import { Link, Route, Routes, useLocation } from 'react-router';
+import Header from './components/Header';
+import { Message } from './components/ui';
+import Catalog from './pages/Catalog';
+import Product from './pages/Product';
+import Account from './pages/Account';
+import Cart from './pages/Cart';
+import Checkout from './pages/Checkout';
+
+export default function App() {
+  const { pathname, state } = useLocation();
+  // Al cambiar de pantalla se vuelve arriba.
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
+  return (
+    <>
+      <a className="skip" href="#contenido">Saltar al contenido</a>
+      <Header />
+      <p className="demo">
+        <strong>Tienda de demostración.</strong> No se toman pedidos ni pagos reales, los precios son de ejemplo
+        y no hay que cargar datos personales verdaderos.
+      </p>
+      <main id="contenido">
+        <p className="notice" role="status">{state?.notice}</p>
+        <Routes>
+          <Route path="/" element={<Catalog />} />
+          <Route path="/producto/:id" element={<Product />} />
+          <Route path="/ingresar" element={<Account mode="login" />} />
+          <Route path="/registro" element={<Account mode="register" />} />
+          <Route path="/carrito" element={<Cart />} />
+          <Route path="/confirmar" element={<Checkout />} />
+          <Route path="*" element={
+            <Message title="Esa página no existe"><Link className="button" to="/">Ir al catálogo</Link></Message>
+          } />
+        </Routes>
+      </main>
+    </>
+  );
+}
