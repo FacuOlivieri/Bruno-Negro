@@ -2,6 +2,10 @@ spring:
   application:
     name: client-service
 
+  config:
+    import: "configserver:"
+
+
   datasource:
     url: jdbc:mysql://localhost:3306/BN_clientes?createDatabaseIfNotExist=true&serverTimezone=UTC
     username: ${DB_USER:root}

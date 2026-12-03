@@ -7,7 +7,13 @@ spring:
       server:
         git:
           uri: https://github.com/FacuOlivieri/Bruno-Negro.git
-          searchPaths: config-data
-          
+          search-paths: config-data
+          default-label: main
+
 server:
-  port: 6000
+  port: 8888
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
