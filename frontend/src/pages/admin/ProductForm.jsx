@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
-import { createProduct, updateProduct } from '../../api/products';
+import { createProduct, updateProduct, uploadImage } from '../../api/products';
 import { Loading, Message, ProductPhoto } from '../../components/ui';
 import { titleCase } from '../../lib/catalog';
 import { finalPrice, money } from '../../lib/price';
-import { toNumber, validateProduct } from '../../lib/validate';
+import { toNumber, validateImageFile, validateProduct } from '../../lib/validate';
 import { useCatalog } from '../../state/catalog';
 
 const EMPTY = {
@@ -55,6 +55,8 @@ function Form({ product, products, categories, reload }) {
   const [errors, setErrors] = useState({});
   const [failure, setFailure] = useState('');
   const [sending, setSending] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [imageError, setImageError] = useState('');
   const title = product ? 'Editar producto' : 'Nuevo producto';
 
   useEffect(() => { document.title = `${title} | Administración | Bruno Negro`; }, [title]);
@@ -63,6 +65,25 @@ function Form({ product, products, categories, reload }) {
     setValues({ ...values, [name]: e.target.value });
     if (errors[name]) setErrors({ ...errors, [name]: undefined });
   };
+
+  async function pickImage(event) {
+    const input = event.target;
+    const file = input.files[0];
+    if (!file) return;
+    const problem = validateImageFile(file);
+    setImageError(problem);
+    if (!problem) {
+      setUploading(true);
+      try {
+        const imageUrl = await uploadImage(file);
+        setValues((v) => ({ ...v, imageUrl }));
+      } catch (error) {
+        setImageError(error.message);
+      }
+      setUploading(false);
+    }
+    input.value = ''; // permite volver a elegir el mismo archivo
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -155,7 +176,19 @@ function Form({ product, products, categories, reload }) {
         </div>
 
         <div className="image-row">
-          {field('imageUrl', 'Foto (dirección de la imagen, opcional)', { inputMode: 'url', placeholder: '/productos/termica.jpg' })}
+          <div className="field">
+            <label htmlFor="image">Foto (opcional)</label>
+            <input
+              id="image" type="file" accept="image/png,image/jpeg,image/gif,image/webp"
+              onChange={pickImage} disabled={uploading} aria-describedby="image-hint"
+            />
+            <p className="hint" id="image-hint">Elegí una imagen de tu computadora: PNG, JPG, GIF o WEBP, hasta 5 MB.</p>
+            <p role="status">{uploading ? 'Subiendo la foto…' : ''}</p>
+            {imageError && <p className="error" role="alert">{imageError}</p>}
+            {values.imageUrl && !uploading && (
+              <button type="button" className="link" onClick={() => setValues({ ...values, imageUrl: '' })}>Quitar la foto</button>
+            )}
+          </div>
           <div className="product-photo image-preview" aria-label="Vista previa de la foto">
             <ProductPhoto src={values.imageUrl.trim() || null} />
           </div>
@@ -163,7 +196,7 @@ function Form({ product, products, categories, reload }) {
 
         <p className="error" role="alert">{failure}</p>
         <div className="form-actions">
-          <button type="submit" className="button" disabled={sending}>{sending ? 'Guardando…' : 'Guardar'}</button>
+          <button type="submit" className="button" disabled={sending || uploading}>{sending ? 'Guardando…' : 'Guardar'}</button>
           <Link className="button secondary" to="/admin">Cancelar</Link>
         </div>
       </form>

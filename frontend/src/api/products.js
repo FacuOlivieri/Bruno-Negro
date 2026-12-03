@@ -15,3 +15,11 @@ export const deleteProduct = (id) => send(`/products/delete/${id}`, 'DELETE');
 export const createCategory = (name) => send('/categories/create', 'POST', { name });
 export const updateCategory = (id, name) => send(`/categories/update/${id}`, 'PUT', { name });
 export const deleteCategory = (id) => send(`/categories/delete/${id}`, 'DELETE');
+
+// Sube la foto elegida y devuelve la dirección pública para guardar en el producto.
+export async function uploadImage(file) {
+  const body = new FormData();
+  body.append('file', file);
+  const { fileName } = await request(`${BASE}/products/images`, { method: 'POST', body });
+  return `/gw${BASE}/products/images/${fileName}`;
+}

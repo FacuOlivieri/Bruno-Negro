@@ -34,9 +34,6 @@ export function validateProduct(values, otherCodes = []) {
     const d = values[name].trim() === '' ? 0 : toNumber(values[name]);
     if (!(d >= 0 && d <= 100)) errors[name] = 'Escribí un porcentaje entre 0 y 100.';
   });
-  if (values.imageUrl.trim() && !/^(https?:\/\/|\/)\S+$/.test(values.imageUrl.trim())) {
-    errors.imageUrl = 'Escribí una dirección que empiece con http://, https:// o /.';
-  }
   return errors;
 }
 
@@ -45,3 +42,12 @@ export const validateCategory = (name = '', otherNames = []) => {
   if (otherNames.includes(name.trim().toLowerCase())) return 'Ya existe una categoría con ese nombre.';
   return '';
 };
+
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+// El backend vuelve a revisar el contenido; esto solo evita subir un archivo que seguro se rechaza.
+export function validateImageFile(file) {
+  if (!/^image\/(png|jpeg|gif|webp)$/.test(file.type)) return 'Elegí una imagen PNG, JPG, GIF o WEBP.';
+  if (file.size > MAX_IMAGE_BYTES) return 'La imagen pesa más de 5 MB. Elegí una más liviana.';
+  return '';
+}

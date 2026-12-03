@@ -244,3 +244,7 @@ legend { padding: 0 0.4rem; font: 700 1.1rem var(--head); }
   .logo { font-size: 1.1rem; }
   .account { gap: 0.6rem; font-size: 0.95rem; }
 }
+input[type='file'] { padding: 0.4rem 0.6rem; max-width: 100%; }
+input[type='file']::file-selector-button { margin-right: 0.75rem; padding: 0.35rem 0.9rem; border: 2px solid var(--blue); border-radius: 4px; background: #fff; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+input[type='file']::file-selector-button:hover { background: var(--tint); }
+[role='status']:empty { margin: 0; }

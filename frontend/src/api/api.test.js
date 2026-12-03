@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { request } from './http';
 import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
 import { login, register } from './clients';
-import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct } from './products';
+import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct, uploadImage } from './products';
 
 // Solo se reemplaza fetch (la red); el resto es código real.
 function fakeNetwork(...replies) {
@@ -130,5 +130,23 @@ describe('admin products', () => {
       'DELETE /gw/product-service/api/categories/delete/4',
     ]);
     expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ name: 'Cables' });
+  });
+});
+
+describe('uploadImage', () => {
+  test('sends the file as multipart and returns the public address', async () => {
+    const calls = fakeNetwork([201, { fileName: 'abc.png' }]);
+    const url = await uploadImage(new File(['x'], 'foto.png', { type: 'image/png' }));
+    expect(calls).toEqual(['POST /gw/product-service/api/products/images']);
+    expect(url).toBe('/gw/product-service/api/products/images/abc.png');
+    const [, options] = fetch.mock.calls[0];
+    expect(options.body).toBeInstanceOf(FormData);
+    expect(options.body.get('file').name).toBe('foto.png');
+    // Sin Content-Type propio: el navegador agrega el separador del multipart.
+    expect(options.headers).toBeUndefined();
+  });
+  test('shows the backend message when the file is rejected', async () => {
+    fakeNetwork([400, { mensaje: 'El archivo no es una imagen valida' }]);
+    await expect(uploadImage(new File(['x'], 'a.png'))).rejects.toMatchObject({ status: 400, message: 'El archivo no es una imagen valida' });
   });
 });

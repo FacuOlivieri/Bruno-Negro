@@ -13,8 +13,9 @@ export async function request(path, { method = 'GET', body } = {}) {
   try {
     response = await fetch(BASE + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      // Con FormData el navegador arma solo el Content-Type (lleva el separador del multipart).
+      headers: body && !(body instanceof FormData) ? { 'Content-Type': 'application/json' } : undefined,
+      body: body instanceof FormData || !body ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, 'No pudimos conectar con el servidor.');

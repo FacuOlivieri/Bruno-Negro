@@ -44,11 +44,14 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_productos?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
+      UPLOAD_DIR: /app/uploads
+    volumes:
+      - product-images:/app/uploads
     depends_on:
       mysql:
         condition: service_healthy
       eureka-server:
-        condition: service_started    
+        condition: service_started
   cart-service:
     build: ./cart-service
     environment:
@@ -82,3 +85,4 @@ services:
       retries: 20
 volumes:
   mysql-data:
+  product-images:
