@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { request } from './http';
 import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
 import { login, register } from './clients';
+import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct, uploadImage } from './products';
 
 // Solo se reemplaza fetch (la red); el resto es código real.
 function fakeNetwork(...replies) {
@@ -110,5 +111,42 @@ describe('clients', () => {
     const calls = fakeNetwork([503, {}]);
     await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ status: 503 });
     expect(calls).toHaveLength(1);
+  });
+});
+
+describe('admin products', () => {
+  test('writes through the product-service routes with the request body', async () => {
+    const calls = fakeNetwork([201, { idProduct: 9 }], [200, {}], [204], [201, {}], [204]);
+    await createProduct({ code: 'A' });
+    await updateProduct(9, { code: 'B' });
+    await deleteProduct(9);
+    await createCategory('Cables');
+    await deleteCategory(4);
+    expect(calls).toEqual([
+      'POST /gw/product-service/api/products/create',
+      'PUT /gw/product-service/api/products/update/9',
+      'DELETE /gw/product-service/api/products/delete/9',
+      'POST /gw/product-service/api/categories/create',
+      'DELETE /gw/product-service/api/categories/delete/4',
+    ]);
+    expect(JSON.parse(fetch.mock.calls[3][1].body)).toEqual({ name: 'Cables' });
+  });
+});
+
+describe('uploadImage', () => {
+  test('sends the file as multipart and returns the public address', async () => {
+    const calls = fakeNetwork([201, { fileName: 'abc.png' }]);
+    const url = await uploadImage(new File(['x'], 'foto.png', { type: 'image/png' }));
+    expect(calls).toEqual(['POST /gw/product-service/api/products/images']);
+    expect(url).toBe('/gw/product-service/api/products/images/abc.png');
+    const [, options] = fetch.mock.calls[0];
+    expect(options.body).toBeInstanceOf(FormData);
+    expect(options.body.get('file').name).toBe('foto.png');
+    // Sin Content-Type propio: el navegador agrega el separador del multipart.
+    expect(options.headers).toBeUndefined();
+  });
+  test('shows the backend message when the file is rejected', async () => {
+    fakeNetwork([400, { mensaje: 'El archivo no es una imagen valida' }]);
+    await expect(uploadImage(new File(['x'], 'a.png'))).rejects.toMatchObject({ status: 400, message: 'El archivo no es una imagen valida' });
   });
 });

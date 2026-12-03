@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { finalPrice, money, round2 } from './price';
 import { categoryColor, isByMeter, queryProducts, titleCase } from './catalog';
-import { validateRegister } from './validate';
+import { toNumber, validateCategory, validateImageFile, validateProduct, validateRegister } from './validate';
 
 const product = (over) => ({
   idProduct: 1, code: 'A-1', productName: 'Térmica', brand: 'Sica', unitPrice: 100,
@@ -75,5 +75,43 @@ describe('validateRegister', () => {
   test('flags every bad field', () => {
     const errors = validateRegister({ ...ok, firstName: ' ', email: 'ana', password: '123', cellPhone: 'abc' });
     expect(Object.keys(errors).sort()).toEqual(['cellPhone', 'email', 'firstName', 'password']);
+  });
+});
+
+describe('validateProduct', () => {
+  const ok = {
+    code: 'TER-1', productName: 'Llave térmica', brand: '', description: '', unitPrice: '1250,50',
+    idCategory: '2', imageUrl: '/productos/a.jpg', firstDescount: '', secondDescount: '10', thirdDescount: '',
+  };
+  test('accepts complete data, with a decimal comma and empty discounts', () => {
+    expect(validateProduct(ok)).toEqual({});
+    expect(toNumber('1250,50')).toBe(1250.5);
+  });
+  test('flags every bad field', () => {
+    const errors = validateProduct({ ...ok, code: ' ', productName: '', idCategory: '', unitPrice: '0', firstDescount: '120' });
+    expect(Object.keys(errors).sort()).toEqual(['code', 'firstDescount', 'idCategory', 'productName', 'unitPrice']);
+  });
+  test('rejects a code another product already uses, ignoring case', () => {
+    expect(validateProduct(ok, ['ter-1']).code).toMatch(/otro producto/);
+  });
+});
+
+describe('validateCategory', () => {
+  test('requires a name that is not taken', () => {
+    expect(validateCategory(' ')).toMatch(/Escribí/);
+    expect(validateCategory('Cables', ['cables'])).toMatch(/Ya existe/);
+    expect(validateCategory('Cables', ['fichas'])).toBe('');
+  });
+});
+
+describe('validateImageFile', () => {
+  const file = (type, size = 1000) => ({ type, size });
+  test('accepts the image types the backend stores', () => {
+    ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].forEach((t) => expect(validateImageFile(file(t))).toBe(''));
+  });
+  test('rejects other types and files over 5 MB', () => {
+    expect(validateImageFile(file('application/pdf'))).toMatch(/PNG, JPG/);
+    expect(validateImageFile(file('image/svg+xml'))).toMatch(/PNG, JPG/);
+    expect(validateImageFile(file('image/png', 5 * 1024 * 1024 + 1))).toMatch(/5 MB/);
   });
 });
