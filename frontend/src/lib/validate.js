@@ -17,3 +17,31 @@ export function validateRegister(data) {
   if (!data.address?.trim()) errors.address = 'Escribí tu dirección.';
   return errors;
 }
+
+// Acepta coma o punto decimal; devuelve NaN si no es un número.
+export const toNumber = (text) => (String(text).trim() === '' ? NaN : Number(String(text).trim().replace(',', '.')));
+
+export function validateProduct(values, otherCodes = []) {
+  const errors = {};
+  const code = values.code.trim();
+  if (!code) errors.code = 'Escribí el código del producto.';
+  else if (otherCodes.includes(code.toLowerCase())) errors.code = 'Ya hay otro producto con ese código.';
+  if (!values.productName.trim()) errors.productName = 'Escribí el nombre del producto.';
+  if (!values.idCategory) errors.idCategory = 'Elegí una categoría.';
+  const price = toNumber(values.unitPrice);
+  if (!(price > 0)) errors.unitPrice = 'Escribí un precio mayor a cero, por ejemplo 1250,50.';
+  ['firstDescount', 'secondDescount', 'thirdDescount'].forEach((name) => {
+    const d = values[name].trim() === '' ? 0 : toNumber(values[name]);
+    if (!(d >= 0 && d <= 100)) errors[name] = 'Escribí un porcentaje entre 0 y 100.';
+  });
+  if (values.imageUrl.trim() && !/^(https?:\/\/|\/)\S+$/.test(values.imageUrl.trim())) {
+    errors.imageUrl = 'Escribí una dirección que empiece con http://, https:// o /.';
+  }
+  return errors;
+}
+
+export const validateCategory = (name = '', otherNames = []) => {
+  if (!name.trim()) return 'Escribí el nombre de la categoría.';
+  if (otherNames.includes(name.trim().toLowerCase())) return 'Ya existe una categoría con ese nombre.';
+  return '';
+};
