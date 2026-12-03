@@ -1,0 +1,28 @@
+// Única puerta al backend: /gw lo reenvía Vite (desarrollo) o Caddy (producción) al API Gateway.
+const BASE = '/gw';
+
+export class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export async function request(path, { method = 'GET', body } = {}) {
+  let response;
+  try {
+    response = await fetch(BASE + path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new ApiError(0, 'No pudimos conectar con el servidor.');
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    // product-service usa "mensaje" y el resto "message".
+    throw new ApiError(response.status, data?.mensaje || data?.message || 'El servidor no pudo completar el pedido.');
+  }
+  return data;
+}

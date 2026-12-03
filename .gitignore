@@ -1,2 +1,8 @@
 /.atl/
 .env
+.idea/
+.impeccable/
+design-assets/
+docs/
+PRODUCT.md
+DESIGN.md
