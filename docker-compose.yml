@@ -20,6 +20,8 @@ services:
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
       SPRING_CLOUD_CONFIG_URI: http://config-server:8888
       DB_PASSWORD: ${DB_PASSWORD}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
     depends_on:
       mysql:
         condition: service_healthy
