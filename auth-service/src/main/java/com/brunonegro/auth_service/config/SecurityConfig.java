@@ -2,7 +2,6 @@ package com.brunonegro.auth_service.config;
 
 import com.brunonegro.auth_service.config.filter.JwtTokenValidator;
 import com.brunonegro.auth_service.utils.JwtUtils;
-import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,13 +30,9 @@ public class SecurityConfig {
                 // Safe to disable: auth is a Bearer token in a header, there are no session cookies
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        // The internal /error dispatch skips the JWT filter; without this a 403, 404 or 405 would turn into a 401
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/auth/**").permitAll()
-                        // Role rules: hasRole("X") checks the "ROLE_X" authority
-                        // .requestMatchers("/admin/**").hasRole("ADMIN")
-                        .anyRequest().authenticated())
+                // The filter only identifies the caller; every rule lives in @PreAuthorize on the controller methods
+                // (hasRole("X") checks the "ROLE_X" authority). A method without @PreAuthorize is open
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtTokenValidator(jwtUtils), BasicAuthenticationFilter.class)

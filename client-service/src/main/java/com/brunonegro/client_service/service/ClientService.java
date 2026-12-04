@@ -4,12 +4,19 @@ import com.brunonegro.client_service.dto.ClientDTO;
 import com.brunonegro.client_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.client_service.dto.ClientRequestDTO;
 import com.brunonegro.client_service.dto.LoginDTO;
+import com.brunonegro.client_service.dto.LoginResponseDTO;
 import com.brunonegro.client_service.exception.ClientNotFoundException;
+import com.brunonegro.client_service.exception.EmailAlreadyExistsException;
+import com.brunonegro.client_service.exception.InvalidCredentialsException;
 import com.brunonegro.client_service.mapper.ClientMapper;
 import com.brunonegro.client_service.model.Client;
 import com.brunonegro.client_service.repository.IClientRepository;
-import lombok.RequiredArgsConstructor;
+import com.brunonegro.client_service.utils.JwtUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +28,12 @@ public class ClientService implements IClientService {
 
     @Autowired
     private IClientRepository clientRepository;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtUtils jwtUtils;
 
     @Override
     @Transactional(readOnly = true)
@@ -51,27 +64,49 @@ public class ClientService implements IClientService {
     }
 
     @Override
-    public boolean loginAutentification(LoginDTO login) {
-        Optional<Client> clientFound = clientRepository.findByEmail(login.getEmail());
-        return clientFound.isPresent() && clientFound.get().getPassword().equals(login.getPassword());
+    @Transactional
+    public LoginResponseDTO loginAutentification(LoginDTO login) {
+        // Same error for unknown email and wrong password, so the login does not reveal which emails exist
+        Client client = clientRepository.findByEmail(login.getEmail())
+                .filter(found -> passwordMatches(found, login.getPassword()))
+                .orElseThrow(InvalidCredentialsException::new);
+
+        // Subject "client-{id}" lets SecurityConfig tell a client apart from an auth-service user and match it to its own id
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                "client-" + client.getIdClient(), null, List.of(new SimpleGrantedAuthority("ROLE_USER")));
+        return LoginResponseDTO.builder()
+                .client(ClientMapper.toDto(client))
+                .token(jwtUtils.tokenCreation(authentication))
+                .build();
     }
 
 
     @Override
     @Transactional
     public ClientDTO create(ClientRequestDTO request) {
-        Client saved = clientRepository.save(ClientMapper.toEntity(request));
-        return ClientMapper.toDto(saved);
+        // shortcut: check-then-insert can race on two simultaneous sign-ups, add a unique index on email later
+        if (clientRepository.findByEmail(request.getEmail()).isPresent()) {
+            throw new EmailAlreadyExistsException();
+        }
+        Client client = ClientMapper.toEntity(request);
+        client.setPassword(passwordEncoder.encode(request.getPassword()));
+        return ClientMapper.toDto(clientRepository.save(client));
     }
 
     @Override
     @Transactional
     public ClientDTO update(long id, ClientRequestDTO request) {
         Client client = findEntityOrThrow(id);
+        clientRepository.findByEmail(request.getEmail())
+                .filter(other -> !other.getIdClient().equals(id))
+                .ifPresent(other -> { throw new EmailAlreadyExistsException(); });
         client.setFirstName(request.getFirstName());
         client.setSurname(request.getSurname());
         client.setEmail(request.getEmail());
-        client.setPassword(request.getPassword());
+        // A blank password means "keep the current one"
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            client.setPassword(passwordEncoder.encode(request.getPassword()));
+        }
         client.setCellPhone(request.getCellPhone());
         client.setAddress(request.getAddress());
         return ClientMapper.toDto(clientRepository.save(client));
@@ -84,6 +119,21 @@ public class ClientService implements IClientService {
             throw new ClientNotFoundException(id);
         }
         clientRepository.deleteById(id);
+    }
+
+    private boolean passwordMatches(Client client, String rawPassword) {
+        String stored = client.getPassword();
+        if (stored.startsWith("$2")) {
+            return passwordEncoder.matches(rawPassword, stored);
+        }
+        // shortcut: clients created before BCrypt still have a plain-text password; accept it once and re-hash it.
+        // Remove this branch when no plain-text passwords are left in BN_clientes
+        if (!stored.equals(rawPassword)) {
+            return false;
+        }
+        client.setPassword(passwordEncoder.encode(rawPassword));
+        clientRepository.save(client);
+        return true;
     }
 
     private ClientDTO getClientOrThrow(long id) {

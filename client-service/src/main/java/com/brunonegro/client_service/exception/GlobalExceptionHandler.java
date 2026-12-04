@@ -21,4 +21,23 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
     }
+
+    @ExceptionHandler
+    public ResponseEntity<ClientNotFoundResponse> handleException(EmailAlreadyExistsException exception) {
+        return build(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
+    @ExceptionHandler
+    public ResponseEntity<ClientNotFoundResponse> handleException(InvalidCredentialsException exception) {
+        return build(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    }
+
+    private ResponseEntity<ClientNotFoundResponse> build(HttpStatus status, String message) {
+        ClientNotFoundResponse response = ClientNotFoundResponse.builder()
+                .status(status.value())
+                .error(status.getReasonPhrase())
+                .message(message)
+                .build();
+        return ResponseEntity.status(status).body(response);
+    }
 }

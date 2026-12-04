@@ -4,6 +4,7 @@ import com.brunonegro.client_service.dto.ClientDTO;
 import com.brunonegro.client_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.client_service.dto.ClientRequestDTO;
 import com.brunonegro.client_service.dto.LoginDTO;
+import com.brunonegro.client_service.dto.LoginResponseDTO;
 
 import java.util.List;
 import java.util.Optional;
@@ -16,7 +17,7 @@ public interface IClientService {
 
     ClientForSaleResponseDTO findForSaleById(long id);
     Optional<ClientDTO> findByEmail(String email);
-    boolean loginAutentification(LoginDTO login);
+    LoginResponseDTO loginAutentification(LoginDTO login);
 
     ClientDTO create(ClientRequestDTO request);
 

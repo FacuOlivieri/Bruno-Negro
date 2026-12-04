@@ -2,12 +2,11 @@ package com.brunonegro.product_service.config;
 
 import com.brunonegro.product_service.config.filter.JwtTokenValidator;
 import com.brunonegro.product_service.utils.JwtUtils;
-import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -17,6 +16,7 @@ import org.springframework.security.web.authentication.www.BasicAuthenticationFi
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Autowired
@@ -28,13 +28,9 @@ public class SecurityConfig {
                 // Safe to disable: auth is a Bearer token in a header, there are no session cookies
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        // The internal /error dispatch skips the JWT filter; without this a 403 or 404 would turn into a 401
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        // Public: reading products, categories and images (also used by cart-service via Feign)
-                        .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
-                        // Everything else (create, update, delete, upload) is admin only; hasRole("ADMIN") checks "ROLE_ADMIN"
-                        .anyRequest().hasRole("ADMIN"))
+                // The filter only identifies the caller; every rule lives in @PreAuthorize on the controller methods.
+                // A controller method without @PreAuthorize is open (ControllerSecurityTest fails if one is missing)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtTokenValidator(jwtUtils), BasicAuthenticationFilter.class)

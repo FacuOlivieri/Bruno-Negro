@@ -1,23 +1,23 @@
-import { ApiError, request } from './http';
+import { request } from './http';
 
 const BASE = '/client-service/api/clients';
-const findByEmail = (email) => request(`${BASE}/find/email?email=${encodeURIComponent(email)}`);
 
+// El backend responde 401 si los datos no coinciden. Si coinciden devuelve { client, token };
+// el token queda guardado junto al cliente en la sesión (todavía no se manda en los pedidos:
+// las rutas de la tienda son públicas y un token vencido las rompería).
 export async function login(email, password) {
-  const valid = await request(`${BASE}/loginRequest`, { method: 'POST', body: { email, password } });
-  if (valid !== true) throw new ApiError(401, 'Email o contraseña incorrectos.');
-  return findByEmail(email);
+  const { client, token } = await request(`${BASE}/loginRequest`, { method: 'POST', body: { email, password } });
+  return { ...client, token };
 }
 
 export async function register(client) {
-  // El backend acepta emails repetidos y eso rompe el login: se consulta antes.
   try {
-    await findByEmail(client.email);
+    await request(`${BASE}/create`, { method: 'POST', body: client });
   } catch (error) {
-    if (error.status !== 404) throw error;
-    return request(`${BASE}/create`, { method: 'POST', body: client });
+    // 409: el email ya existe; se marca el campo para que el formulario lo señale.
+    if (error.status === 409) error.field = 'email';
+    throw error;
   }
-  const taken = new ApiError(409, 'Ya hay una cuenta con ese email. Ingresá con ella.');
-  taken.field = 'email';
-  throw taken;
+  // El alta no devuelve token: se ingresa con los mismos datos para obtenerlo.
+  return login(client.email, client.password);
 }

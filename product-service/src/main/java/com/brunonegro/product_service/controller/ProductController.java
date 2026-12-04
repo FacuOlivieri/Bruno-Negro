@@ -6,6 +6,7 @@ import com.brunonegro.product_service.dto.ProductSummaryDTO;
 import com.brunonegro.product_service.service.ProductService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,18 +21,21 @@ public class ProductController {
     ///////////////////////////////////      GET: Filtro de Productos COMPLETOS     ///////////////////////////////////
 
     @GetMapping("/find/all")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public List<ProductDTO> findAll() {
         return productService.findAll();
     }
 
     @GetMapping("/find/{id}")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public ProductDTO findById(@PathVariable int id) {
         return productService.findById(id);
     }
 
     @GetMapping("/find/code")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public ProductDTO findByCode(@RequestParam String code) {
         return productService.findByCode(code);
@@ -39,6 +43,7 @@ public class ProductController {
 
 
     @GetMapping("/find/filter")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public List<ProductDTO> findByCategoryAndBrand(@RequestParam String brand,
                                              @RequestParam String category) {
@@ -46,6 +51,7 @@ public class ProductController {
     }
 
     @GetMapping("/find/category")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public List<ProductDTO> findByCategory(@RequestParam String category) {
         return productService.findAllByCategory(category);
@@ -55,12 +61,14 @@ public class ProductController {
     ///////////////////////////////////      GET: Filtro de Productos SUMMARY     ///////////////////////////////////
 
     @GetMapping("/find/summary/all")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public List<ProductSummaryDTO> findAllSummary() {
         return productService.findAllSummary();
     }
 
     @GetMapping("/find/summary/{id}")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public ProductSummaryDTO findSummaryById(@PathVariable int id) {
         return productService.findSummaryById(id);
@@ -71,6 +79,7 @@ public class ProductController {
     ///////////////////////////////////      POST       ///////////////////////////////////
 
     @PostMapping("/create")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public ProductDTO create(@RequestBody ProductRequestDTO request) {
         return productService.create(request);
@@ -80,12 +89,14 @@ public class ProductController {
     ///////////////////////////////////      PUT     ///////////////////////////////////
 
     @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public ProductDTO update(@PathVariable int id, @RequestBody ProductRequestDTO request) {
         return productService.update(id, request);
     }
 
     @DeleteMapping("/delete/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable int id) {
         productService.delete(id);

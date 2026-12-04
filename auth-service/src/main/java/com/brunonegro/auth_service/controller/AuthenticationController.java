@@ -5,6 +5,7 @@ import com.brunonegro.auth_service.dto.AuthenticationResponseDTO;
 import com.brunonegro.auth_service.service.UserDetailsServiceImp;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -17,6 +18,7 @@ public class AuthenticationController {
     private UserDetailsServiceImp userDetailService;
 
     @PostMapping("/auth/login")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public AuthenticationResponseDTO login(@RequestBody AuthenticationRequest authenticationRequest) {
         return userDetailService.login(authenticationRequest);
