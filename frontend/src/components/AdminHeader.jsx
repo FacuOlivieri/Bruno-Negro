@@ -1,6 +1,8 @@
-import { Link, NavLink } from 'react-router';
+import { Link, NavLink, useNavigate } from 'react-router';
+import { adminSignOut } from '../state/admin';
 
 export default function AdminHeader() {
+  const navigate = useNavigate();
   return (
     <header className="header admin-header">
       <Link className="logo" to="/admin">Bruno Negro</Link>
@@ -9,7 +11,10 @@ export default function AdminHeader() {
         <NavLink to="/admin" end>Productos</NavLink>
         <NavLink to="/admin/categorias">Categorías</NavLink>
       </nav>
-      <Link className="admin-exit" to="/">Ver la tienda</Link>
+      <span className="admin-exit">
+        <Link to="/">Ver la tienda</Link>
+        <button type="button" className="link" onClick={() => { adminSignOut(); navigate('/admin/ingresar'); }}>Salir</button>
+      </span>
     </header>
   );
 }

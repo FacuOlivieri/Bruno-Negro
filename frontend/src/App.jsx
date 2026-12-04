@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import { Link, Route, Routes, useLocation } from 'react-router';
 import Header from './components/Header';
 import AdminHeader from './components/AdminHeader';
+import RequireAdmin from './components/RequireAdmin';
+import AdminLogin from './pages/admin/Login';
 import AdminProducts from './pages/admin/Products';
 import AdminCategories from './pages/admin/Categories';
 import ProductForm from './pages/admin/ProductForm';
@@ -21,11 +23,11 @@ export default function App() {
   return (
     <>
       <a className="skip" href="#contenido">Saltar al contenido</a>
-      {admin ? <AdminHeader /> : <Header />}
+      {admin ? pathname !== '/admin/ingresar' && <AdminHeader /> : <Header />}
       <p className="demo">
         {admin ? (
-          <><strong>Panel de demostración sin inicio de sesión.</strong> Cualquiera que conozca esta dirección puede
-          cambiar el catálogo. Los cambios se guardan en la base de datos de verdad.</>
+          <><strong>Panel de administración de demostración.</strong> Los cambios se guardan en la base de datos de
+          verdad.</>
         ) : (
           <><strong>Tienda de demostración.</strong> No se toman pedidos ni pagos reales, los precios son de ejemplo
           y no hay que cargar datos personales verdaderos.</>
@@ -34,10 +36,13 @@ export default function App() {
       <main id="contenido">
         {!admin && <p className="notice" role="status">{state?.notice}</p>}
         <Routes>
-          <Route path="/admin" element={<AdminProducts />} />
-          <Route path="/admin/productos/nuevo" element={<ProductForm />} />
-          <Route path="/admin/productos/:id" element={<ProductForm />} />
-          <Route path="/admin/categorias" element={<AdminCategories />} />
+          <Route path="/admin/ingresar" element={<AdminLogin />} />
+          <Route element={<RequireAdmin />}>
+            <Route path="/admin" element={<AdminProducts />} />
+            <Route path="/admin/productos/nuevo" element={<ProductForm />} />
+            <Route path="/admin/productos/:id" element={<ProductForm />} />
+            <Route path="/admin/categorias" element={<AdminCategories />} />
+          </Route>
           <Route path="/" element={<Catalog />} />
           <Route path="/producto/:id" element={<Product />} />
           <Route path="/ingresar" element={<Account mode="login" />} />

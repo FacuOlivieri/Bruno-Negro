@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { request } from './http';
+import { adminLogin } from './admin';
+import { adminSignIn, adminSignOut, getAdminNotice, getAdminToken } from '../state/admin';
 import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
 import { login, register } from './clients';
 import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct, uploadImage } from './products';
@@ -15,7 +17,10 @@ function fakeNetwork(...replies) {
   return calls;
 }
 const cart = (over) => ({ idCart: 7, idUser: 1, productList: [], total: 0, ...over });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  adminSignOut();
+});
 
 describe('request', () => {
   test('reads the error message from either field the services use', async () => {
@@ -152,5 +157,76 @@ describe('uploadImage', () => {
   test('shows the backend message when the file is rejected', async () => {
     fakeNetwork([400, { mensaje: 'El archivo no es una imagen valida' }]);
     await expect(uploadImage(new File(['x'], 'a.png'))).rejects.toMatchObject({ status: 400, message: 'El archivo no es una imagen valida' });
+  });
+});
+
+describe('admin token', () => {
+  const sent = (i = 0) => fetch.mock.calls[i][1].headers?.Authorization;
+
+  test('goes in writes to product-service, including the image upload', async () => {
+    adminSignIn('jwt-admin');
+    fakeNetwork([201, {}], [200, {}], [204], [201, { fileName: 'a.png' }]);
+    await createProduct({ code: 'A' });
+    await updateProduct(9, { code: 'B' });
+    await deleteProduct(9);
+    await uploadImage(new File(['x'], 'a.png'));
+    for (let i = 0; i < 4; i++) expect(sent(i)).toBe('Bearer jwt-admin');
+  });
+  test('is not sent in a GET, so an expired token cannot break public reads', async () => {
+    adminSignIn('jwt-admin');
+    fakeNetwork([200, []]);
+    await request('/product-service/api/products/find/all');
+    expect(sent()).toBeUndefined();
+  });
+  test('is not sent when there is no token', async () => {
+    fakeNetwork([201, {}]);
+    await createProduct({ code: 'A' });
+    expect(sent()).toBeUndefined();
+  });
+  test('is not sent to the other services', async () => {
+    adminSignIn('jwt-admin');
+    fakeNetwork([200, { client: {}, token: 'c' }], [200, cart()], [200, cart()], [200, {}]);
+    await login('a@b.com', 'x');
+    await request('/cart-service/api/carts/create', { method: 'POST', body: {} });
+    await request('/cart-service/api/carts/add/7', { method: 'PUT', body: {} });
+    await request('/sale-service/api/sales/create', { method: 'POST', body: {} });
+    for (let i = 0; i < 4; i++) expect(sent(i)).toBeUndefined();
+  });
+  test('a 401 clears the token and says the session expired', async () => {
+    adminSignIn('jwt-admin');
+    fakeNetwork([401, { message: 'Unauthorized' }]);
+    await expect(deleteProduct(9)).rejects.toMatchObject({ status: 401 });
+    expect(getAdminToken()).toBeNull();
+    expect(getAdminNotice()).toBe('Tu sesión venció, ingresá de nuevo.');
+  });
+  test('a 403 clears the token and says the user is not an administrator', async () => {
+    adminSignIn('jwt-user');
+    fakeNetwork([403, {}]);
+    await expect(createCategory('Cables')).rejects.toMatchObject({ status: 403 });
+    expect(getAdminToken()).toBeNull();
+    expect(getAdminNotice()).toBe('Ese usuario no tiene permiso de administrador.');
+  });
+  test('a 401 from another service leaves the admin token alone', async () => {
+    adminSignIn('jwt-admin');
+    fakeNetwork([401, {}]);
+    await expect(login('a@b.com', 'x')).rejects.toMatchObject({ status: 401 });
+    expect(getAdminToken()).toBe('jwt-admin');
+  });
+  test('signing in again removes the notice', () => {
+    adminSignOut('Tu sesión venció, ingresá de nuevo.');
+    adminSignIn('jwt-admin');
+    expect(getAdminNotice()).toBe('');
+  });
+  test('admin login returns the token from auth-service, with no Authorization header', async () => {
+    adminSignIn('old');
+    const calls = fakeNetwork([200, { username: 'admin', msg: 'ok', token: 'jwt-new' }]);
+    await expect(adminLogin('admin', 'x')).resolves.toBe('jwt-new');
+    expect(calls).toEqual(['POST /gw/auth-service/auth/login']);
+    expect(sent()).toBeUndefined();
+  });
+  test('admin login shows a clear message for wrong credentials and keeps no token', async () => {
+    fakeNetwork([401, { status: 401, message: 'Bad credentials', error: 'Unauthorized' }]);
+    await expect(adminLogin('admin', 'x')).rejects.toMatchObject({ status: 401, message: 'Usuario o contraseña incorrectos.' });
+    expect(getAdminToken()).toBeNull();
   });
 });
