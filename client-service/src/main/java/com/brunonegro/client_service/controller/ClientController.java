@@ -4,9 +4,11 @@ import com.brunonegro.client_service.dto.ClientRequestDTO;
 import com.brunonegro.client_service.dto.ClientDTO;
 import com.brunonegro.client_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.client_service.dto.LoginDTO;
+import com.brunonegro.client_service.dto.LoginResponseDTO;
 import com.brunonegro.client_service.service.ClientService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,24 +26,29 @@ public class ClientController {
 
 
     @GetMapping("/find/all")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public List<ClientDTO> findAll() {
         return clientService.findAll();
     }
 
     @GetMapping("/find/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public ClientDTO findById(@PathVariable long id) {
         return clientService.findById(id);
     }
 
+    // Public on purpose: cart-service and sale-service call it before a client has a token. It never returns the email
     @GetMapping("/find/{id}/for-sale")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
     public ClientForSaleResponseDTO findForSaleById(@PathVariable long id) {
         return clientService.findForSaleById(id);
     }
 
     @GetMapping("/find/email")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public Optional<ClientDTO> findByEmail(@RequestParam String email) {
         return clientService.findByEmail(email);
@@ -58,21 +65,25 @@ public class ClientController {
 
 
     @PostMapping("/create")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.CREATED)
     public ClientDTO create(@RequestBody ClientRequestDTO request) {
         return clientService.create(request);
     }
 
     @PostMapping("/loginRequest")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
-    public ClientDTO loginRequest(@RequestBody LoginDTO login){
+    public LoginResponseDTO loginRequest(@RequestBody LoginDTO login){
         return clientService.loginAutentification(login);
     }
 
     /////////////////////// Put ///////////////////////
 
 
+    // A client can edit only its own account (token subject is "client-{id}"); an admin can edit any
     @PutMapping("/update/{id}")
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #id")
     @ResponseStatus(HttpStatus.OK)
     public ClientDTO update(@PathVariable long id, @RequestBody ClientRequestDTO request) {
         return clientService.update(id, request);
@@ -84,6 +95,7 @@ public class ClientController {
 
 
     @DeleteMapping("/delete/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id) {
         clientService.delete(id);

@@ -2,21 +2,23 @@ package com.brunonegro.client_service.config;
 
 import com.brunonegro.client_service.config.filter.JwtTokenValidator;
 import com.brunonegro.client_service.utils.JwtUtils;
-import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.www.BasicAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Autowired
@@ -28,20 +30,18 @@ public class SecurityConfig {
                 // Safe to disable: auth is a Bearer token in a header, there are no session cookies
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(auth -> auth
-                        // The internal /error dispatch skips the JWT filter; without this a 403 or 404 would turn into a 401
-                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        // Public: sign up and login
-                        .requestMatchers(HttpMethod.POST, "/api/clients/create", "/api/clients/loginRequest").permitAll()
-                        // Public: used by other services (cart checks the client exists, sale reads the client data).
-                        // It only returns name, phone and address, never the email
-                        .requestMatchers(HttpMethod.GET, "/api/clients/find/{id:\\d+}/for-sale").permitAll()
-                        // Everything else (find by id, list all, search by email, update, delete) is admin only; hasRole("ADMIN") checks "ROLE_ADMIN"
-                        .anyRequest().hasRole("ADMIN"))
+                // The filter only identifies the caller; every rule lives in @PreAuthorize on the controller methods.
+                // A controller method without @PreAuthorize is open (ControllerSecurityTest fails if one is missing)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .addFilterBefore(new JwtTokenValidator(jwtUtils), BasicAuthenticationFilter.class)
                 .build();
+    }
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
 }
