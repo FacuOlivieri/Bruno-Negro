@@ -5,7 +5,7 @@ import { validateLogin, validateRegister } from '../lib/validate';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 
-const FIELDS = {
+export const FIELDS = {
   firstName: { label: 'Nombre', autoComplete: 'given-name' },
   surname: { label: 'Apellido', autoComplete: 'family-name' },
   email: { label: 'Email', type: 'email', autoComplete: 'username', autoCapitalize: 'none', spellCheck: false },
@@ -20,7 +20,7 @@ export default function Account({ mode }) {
 }
 
 function AccountForm({ registering }) {
-  const { signIn } = useSession();
+  const { signIn, notice } = useSession();
   const { add } = useCart();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -76,6 +76,7 @@ function AccountForm({ registering }) {
   return (
     <div className="page narrow">
       <h1>{title}</h1>
+      {notice && <p className="warning" role="alert">{notice}</p>}
       {state?.add && <p>Para armar tu carrito necesitás una cuenta. Después agregamos el producto.</p>}
       {registering && <p className="warning">Es una demostración: usá datos inventados y una contraseña que no uses en otro lado.</p>}
       <form onSubmit={submit} noValidate>
