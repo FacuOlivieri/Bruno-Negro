@@ -11,7 +11,8 @@ const NAMES = ['firstName', 'surname', 'email', 'password', 'cellPhone', 'addres
 export default function MyAccount() {
   const { client } = useSession();
   const { pathname } = useLocation();
-  if (!client) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
+  // Una sesión guardada antes de que existiera el token no sirve: sin token el 403 no cierra la sesión.
+  if (!client?.token) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
   return <Profile client={client} />;
 }
 
