@@ -4,6 +4,8 @@ import feign.FeignException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -34,6 +36,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    //JSON mal formado o incompleto (ej: falta un campo primitivo como totalPrice): es culpa del que llama, no un 500
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorHandler> handleNotReadable(HttpMessageNotReadableException exception, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, "El body de la request es invalido o esta incompleto");
+    }
+
     //////////////////////////////////////////   502 / 500   //////////////////////////////////////////
 
     /*
@@ -44,6 +52,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FeignException.class)
     public ResponseEntity<ErrorHandler> handleFeign(FeignException exception, HttpServletRequest request) {
         return build(HttpStatus.BAD_GATEWAY, "Downstream service is unavailable");
+    }
+
+    //Lo resuelve Spring Security (401 o 403); sin esto el handler de abajo lo convertiria en un 500
+    @ExceptionHandler(AccessDeniedException.class)
+    public void handleAccessDenied(AccessDeniedException exception) {
+        throw exception;
     }
 
     //Ultimo recurso: nada sale de este servicio fuera del contrato ErrorHandler
