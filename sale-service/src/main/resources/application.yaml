@@ -16,6 +16,14 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
 
+# Mismos valores que en auth-service: la clave que firma los tokens y el emisor. Sin default a propósito.
+security:
+  jwt:
+    private:
+      key: ${PRIVATE_SEC_KEY}
+    user:
+      generator: ${USER_SEC}
+
 server:
   port: 10000
 
