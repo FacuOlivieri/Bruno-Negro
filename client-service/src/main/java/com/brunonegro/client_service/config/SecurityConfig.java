@@ -33,10 +33,10 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         // Public: sign up and login
                         .requestMatchers(HttpMethod.POST, "/api/clients/create", "/api/clients/loginRequest").permitAll()
-                        // Public: used by other services (cart validates the client, sale reads the client data).
-                        // The id must be numeric, otherwise {id} would also match "all" and "email", which are admin only
-                        .requestMatchers(HttpMethod.GET, "/api/clients/find/{id:\\d+}", "/api/clients/find/{id:\\d+}/for-sale").permitAll()
-                        // Everything else (list all, search by email, update, delete) is admin only; hasRole("ADMIN") checks "ROLE_ADMIN"
+                        // Public: used by other services (cart checks the client exists, sale reads the client data).
+                        // It only returns name, phone and address, never the email
+                        .requestMatchers(HttpMethod.GET, "/api/clients/find/{id:\\d+}/for-sale").permitAll()
+                        // Everything else (find by id, list all, search by email, update, delete) is admin only; hasRole("ADMIN") checks "ROLE_ADMIN"
                         .anyRequest().hasRole("ADMIN"))
                 .exceptionHandling(errores -> errores
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))

@@ -1,6 +1,5 @@
 package com.brunonegro.cart_service.repository;
 
-import com.brunonegro.cart_service.dto.ClientDTO;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -10,8 +9,9 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @FeignClient(name = "client-service")
 public interface IClientAPI {
 
-    @GetMapping("/api/clients/find/{id}")
-    ClientDTO findById(@PathVariable long id);
+    // Only checks that the client exists (404 if not). for-sale is the public endpoint, so it does not return the email
+    @GetMapping("/api/clients/find/{id}/for-sale")
+    void checkExists(@PathVariable long id);
 
 
 }

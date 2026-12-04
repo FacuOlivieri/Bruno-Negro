@@ -20,7 +20,7 @@ public class ClientValidator {
     @Retry(name="client-service", fallbackMethod = "fallbackClientServiceUnavailable")
     public void validateExists(Long idClient) {
         try {
-            clientAPI.findById(idClient);
+            clientAPI.checkExists(idClient);
         } catch (FeignException.NotFound e) {
             throw new ClientNotFoundException(idClient);
         }
