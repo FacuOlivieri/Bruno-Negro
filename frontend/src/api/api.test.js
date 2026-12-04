@@ -3,7 +3,8 @@ import { request } from './http';
 import { adminLogin } from './admin';
 import { adminSignIn, adminSignOut, getAdminNotice, getAdminToken } from '../state/admin';
 import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
-import { login, register } from './clients';
+import { clientSignIn, clientSignOut, getClientNotice, getClientToken } from '../state/session';
+import { fetchMe, login, register, updateMe } from './clients';
 import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct, uploadImage } from './products';
 
 // Solo se reemplaza fetch (la red); el resto es código real.
@@ -20,6 +21,7 @@ const cart = (over) => ({ idCart: 7, idUser: 1, productList: [], total: 0, ...ov
 afterEach(() => {
   vi.unstubAllGlobals();
   adminSignOut();
+  clientSignOut();
 });
 
 describe('request', () => {
@@ -120,6 +122,67 @@ describe('clients', () => {
     const error = await register({ email: 'a@b.com' }).catch((e) => e);
     expect(error.status).toBe(503);
     expect(error.field).toBeUndefined();
+  });
+});
+
+describe('client account', () => {
+  const sent = (i = 0) => fetch.mock.calls[i][1].headers?.Authorization;
+  const me = { idClient: 1, firstName: 'Ana' };
+
+  test('fetchMe reads the profile with the client token', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    const calls = fakeNetwork([200, me]);
+    await expect(fetchMe(1)).resolves.toEqual(me);
+    expect(calls).toEqual(['GET /gw/client-service/api/clients/find/1']);
+    expect(sent()).toBe('Bearer jwt-client');
+  });
+  test('updateMe sends the body with the client token', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    const calls = fakeNetwork([200, me]);
+    await expect(updateMe(1, { firstName: 'Ana', password: '' })).resolves.toEqual(me);
+    expect(calls).toEqual(['PUT /gw/client-service/api/clients/update/1']);
+    expect(sent()).toBe('Bearer jwt-client');
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ firstName: 'Ana', password: '' });
+  });
+  test('updateMe marks the email field on a 409', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    fakeNetwork([409, { message: 'Ya hay una cuenta con ese email.' }]);
+    await expect(updateMe(1, {})).rejects.toMatchObject({ status: 409, field: 'email' });
+    expect(getClientToken()).toBe('jwt-client');
+  });
+  test('a 401 clears the client session and says it expired', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    fakeNetwork([401, {}]);
+    await expect(fetchMe(1)).rejects.toMatchObject({ status: 401 });
+    expect(getClientToken()).toBeUndefined();
+    expect(getClientNotice()).toBe('Tu sesión venció, ingresá de nuevo.');
+  });
+  test('a 403 clears the client session and says the account is not theirs', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    fakeNetwork([403, {}]);
+    await expect(updateMe(2, {})).rejects.toMatchObject({ status: 403 });
+    expect(getClientToken()).toBeUndefined();
+    expect(getClientNotice()).toBe('Esa cuenta no es tuya.');
+  });
+  test('the token is not sent to public routes, and a 401 there keeps the session', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    fakeNetwork([200, { client: {}, token: 'c' }], [201, {}], [401, {}], [200, []], [200, cart()], [200, {}]);
+    await login('a@b.com', 'x');
+    await register({ email: 'a@b.com', password: 'x' }).catch(() => {});
+    await request('/product-service/api/products/find/all');
+    await request('/cart-service/api/carts/create', { method: 'POST', body: {} });
+    await request('/sale-service/api/sales/create', { method: 'POST', body: {} });
+    for (let i = 0; i < 6; i++) expect(sent(i)).toBeUndefined();
+    expect(getClientToken()).toBe('jwt-client');
+  });
+  test('the client token does not leak to the admin writes, nor the admin token to the account', async () => {
+    clientSignIn({ idClient: 1, token: 'jwt-client' });
+    adminSignIn('jwt-admin');
+    fakeNetwork([200, {}], [200, me]);
+    await createCategory('Cables');
+    await fetchMe(1);
+    expect(sent(0)).toBe('Bearer jwt-admin');
+    expect(sent(1)).toBe('Bearer jwt-client');
   });
 });
 

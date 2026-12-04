@@ -11,6 +11,7 @@ import { Message } from './components/ui';
 import Catalog from './pages/Catalog';
 import Product from './pages/Product';
 import Account from './pages/Account';
+import MyAccount from './pages/MyAccount';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 
@@ -47,6 +48,7 @@ export default function App() {
           <Route path="/producto/:id" element={<Product />} />
           <Route path="/ingresar" element={<Account mode="login" />} />
           <Route path="/registro" element={<Account mode="register" />} />
+          <Route path="/mi-cuenta" element={<MyAccount />} />
           <Route path="/carrito" element={<Cart />} />
           <Route path="/confirmar" element={<Checkout />} />
           <Route path="*" element={

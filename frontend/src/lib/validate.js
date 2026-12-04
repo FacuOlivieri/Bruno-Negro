@@ -1,4 +1,4 @@
-// El backend no valida nada: esto es lo único que frena datos vacíos (y se puede saltear).
+// El backend también valida (400); esto avisa antes de enviar y señala el campo.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function validateLogin({ email = '', password = '' }) {

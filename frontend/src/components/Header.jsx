@@ -39,7 +39,7 @@ export default function Header() {
       <nav className="account" aria-label="Tu cuenta">
         {client ? (
           <>
-            <span className="who">Hola, {client.firstName}</span>
+            <Link className="who" to="/mi-cuenta">Hola, {client.firstName}</Link>
             <button type="button" className="link" onClick={signOut}>Salir</button>
           </>
         ) : (
