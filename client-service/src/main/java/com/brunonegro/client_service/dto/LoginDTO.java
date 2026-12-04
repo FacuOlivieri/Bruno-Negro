@@ -1,5 +1,6 @@
 package com.brunonegro.client_service.dto;
 
+import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 @Builder
@@ -8,7 +9,7 @@ import lombok.*;
 @AllArgsConstructor
 public class LoginDTO {
 
-    private String email;
-    private String password;
+    @NotBlank private String email;
+    @NotBlank private String password;
 
 }

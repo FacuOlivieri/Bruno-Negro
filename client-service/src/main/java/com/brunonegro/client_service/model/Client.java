@@ -1,5 +1,6 @@
 package com.brunonegro.client_service.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -24,6 +25,7 @@ public class Client {
 
     private String firstName;
     private String surname;
+    @Column(name = "email", unique = true)
     private String email;
     private String password;
     private String cellPhone;

@@ -6,6 +6,7 @@ import com.brunonegro.client_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.client_service.dto.LoginDTO;
 import com.brunonegro.client_service.dto.LoginResponseDTO;
 import com.brunonegro.client_service.service.ClientService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,8 +33,9 @@ public class ClientController {
         return clientService.findAll();
     }
 
+    // The "Mi cuenta" screen reads the client's own profile (token subject is "client-{id}")
     @GetMapping("/find/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #id")
     @ResponseStatus(HttpStatus.OK)
     public ClientDTO findById(@PathVariable long id) {
         return clientService.findById(id);
@@ -67,14 +69,14 @@ public class ClientController {
     @PostMapping("/create")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.CREATED)
-    public ClientDTO create(@RequestBody ClientRequestDTO request) {
+    public ClientDTO create(@Valid @RequestBody ClientRequestDTO request) {
         return clientService.create(request);
     }
 
     @PostMapping("/loginRequest")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
-    public LoginResponseDTO loginRequest(@RequestBody LoginDTO login){
+    public LoginResponseDTO loginRequest(@Valid @RequestBody LoginDTO login){
         return clientService.loginAutentification(login);
     }
 
@@ -85,7 +87,7 @@ public class ClientController {
     @PutMapping("/update/{id}")
     @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #id")
     @ResponseStatus(HttpStatus.OK)
-    public ClientDTO update(@PathVariable long id, @RequestBody ClientRequestDTO request) {
+    public ClientDTO update(@PathVariable long id, @Valid @RequestBody ClientRequestDTO request) {
         return clientService.update(id, request);
     }
 

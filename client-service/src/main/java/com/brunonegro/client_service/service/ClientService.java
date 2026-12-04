@@ -8,6 +8,7 @@ import com.brunonegro.client_service.dto.LoginResponseDTO;
 import com.brunonegro.client_service.exception.ClientNotFoundException;
 import com.brunonegro.client_service.exception.EmailAlreadyExistsException;
 import com.brunonegro.client_service.exception.InvalidCredentialsException;
+import com.brunonegro.client_service.exception.InvalidPasswordException;
 import com.brunonegro.client_service.mapper.ClientMapper;
 import com.brunonegro.client_service.model.Client;
 import com.brunonegro.client_service.repository.IClientRepository;
@@ -84,7 +85,11 @@ public class ClientService implements IClientService {
     @Override
     @Transactional
     public ClientDTO create(ClientRequestDTO request) {
-        // shortcut: check-then-insert can race on two simultaneous sign-ups, add a unique index on email later
+        // Unlike update, a new account needs a password (the DTO cannot require it: update treats blank as "keep")
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new InvalidPasswordException("La contraseña es obligatoria.");
+        }
+        requirePasswordLength(request.getPassword());
         if (clientRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new EmailAlreadyExistsException();
         }
@@ -105,6 +110,7 @@ public class ClientService implements IClientService {
         client.setEmail(request.getEmail());
         // A blank password means "keep the current one"
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            requirePasswordLength(request.getPassword());
             client.setPassword(passwordEncoder.encode(request.getPassword()));
         }
         client.setCellPhone(request.getCellPhone());
@@ -119,6 +125,13 @@ public class ClientService implements IClientService {
             throw new ClientNotFoundException(id);
         }
         clientRepository.deleteById(id);
+    }
+
+    // Same minimum as validateRegister in the frontend, enforced here too for direct API calls
+    private void requirePasswordLength(String password) {
+        if (password.length() < 8) {
+            throw new InvalidPasswordException("La contraseña debe tener al menos 8 caracteres.");
+        }
     }
 
     private boolean passwordMatches(Client client, String rawPassword) {
