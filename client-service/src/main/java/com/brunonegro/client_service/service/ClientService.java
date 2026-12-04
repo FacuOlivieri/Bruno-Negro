@@ -89,6 +89,7 @@ public class ClientService implements IClientService {
         if (request.getPassword() == null || request.getPassword().isBlank()) {
             throw new InvalidPasswordException("La contraseña es obligatoria.");
         }
+        requirePasswordLength(request.getPassword());
         if (clientRepository.findByEmail(request.getEmail()).isPresent()) {
             throw new EmailAlreadyExistsException();
         }
@@ -109,9 +110,7 @@ public class ClientService implements IClientService {
         client.setEmail(request.getEmail());
         // A blank password means "keep the current one"
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            if (request.getPassword().length() < 8) {
-                throw new InvalidPasswordException("La contraseña debe tener al menos 8 caracteres.");
-            }
+            requirePasswordLength(request.getPassword());
             client.setPassword(passwordEncoder.encode(request.getPassword()));
         }
         client.setCellPhone(request.getCellPhone());
@@ -126,6 +125,13 @@ public class ClientService implements IClientService {
             throw new ClientNotFoundException(id);
         }
         clientRepository.deleteById(id);
+    }
+
+    // Same minimum as validateRegister in the frontend, enforced here too for direct API calls
+    private void requirePasswordLength(String password) {
+        if (password.length() < 8) {
+            throw new InvalidPasswordException("La contraseña debe tener al menos 8 caracteres.");
+        }
     }
 
     private boolean passwordMatches(Client client, String rawPassword) {
