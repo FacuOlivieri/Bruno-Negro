@@ -64,8 +64,8 @@ public class ClientController {
     }
 
     @PostMapping("/loginRequest")
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    public boolean loginRequest(@RequestBody LoginDTO login){
+    @ResponseStatus(HttpStatus.OK)
+    public ClientDTO loginRequest(@RequestBody LoginDTO login){
         return clientService.loginAutentification(login);
     }
 

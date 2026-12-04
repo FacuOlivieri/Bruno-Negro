@@ -16,7 +16,7 @@ public interface IClientService {
 
     ClientForSaleResponseDTO findForSaleById(long id);
     Optional<ClientDTO> findByEmail(String email);
-    boolean loginAutentification(LoginDTO login);
+    ClientDTO loginAutentification(LoginDTO login);
 
     ClientDTO create(ClientRequestDTO request);
 

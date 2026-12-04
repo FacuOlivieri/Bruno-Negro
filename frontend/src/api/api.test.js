@@ -88,29 +88,29 @@ describe('carts', () => {
 });
 
 describe('clients', () => {
-  test('rejects wrong credentials without looking the client up', async () => {
-    const calls = fakeNetwork([202, false]);
-    await expect(login('a@b.com', 'x')).rejects.toThrow('incorrectos');
-    expect(calls).toHaveLength(1);
+  test('shows the backend message when the credentials are wrong', async () => {
+    fakeNetwork([401, { message: 'Email o contraseña incorrectos.' }]);
+    await expect(login('a@b.com', 'x')).rejects.toMatchObject({ status: 401, message: 'Email o contraseña incorrectos.' });
   });
-  test('returns the client after a correct login', async () => {
-    fakeNetwork([202, true], [200, { idClient: 1 }]);
-    await expect(login('a@b.com', 'x')).resolves.toEqual({ idClient: 1 });
-  });
-  test('refuses to register an email that already exists', async () => {
+  test('returns the client from the login response, with a single call', async () => {
     const calls = fakeNetwork([200, { idClient: 1 }]);
-    await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ field: 'email' });
-    expect(calls).toHaveLength(1);
+    await expect(login('a@b.com', 'x')).resolves.toEqual({ idClient: 1 });
+    expect(calls).toEqual(['POST /gw/client-service/api/clients/loginRequest']);
   });
-  test('registers when the email is free', async () => {
-    fakeNetwork([404, {}], [201, { idClient: 2 }]);
+  test('marks the email field when the backend says it already exists', async () => {
+    fakeNetwork([409, { message: 'Ya hay una cuenta con ese email.' }]);
+    await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ status: 409, field: 'email' });
+  });
+  test('registers a new client', async () => {
+    const calls = fakeNetwork([201, { idClient: 2 }]);
     await expect(register({ email: 'a+b@c.com' })).resolves.toEqual({ idClient: 2 });
-    expect(fetch.mock.calls[0][0]).toContain('email=a%2Bb%40c.com');
+    expect(calls).toEqual(['POST /gw/client-service/api/clients/create']);
   });
-  test('does not create the client when the lookup itself fails', async () => {
-    const calls = fakeNetwork([503, {}]);
-    await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ status: 503 });
-    expect(calls).toHaveLength(1);
+  test('does not mark a field when the server is down', async () => {
+    fakeNetwork([503, {}]);
+    const error = await register({ email: 'a@b.com' }).catch((e) => e);
+    expect(error.status).toBe(503);
+    expect(error.field).toBeUndefined();
   });
 });
 
