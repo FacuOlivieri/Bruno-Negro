@@ -9,7 +9,7 @@ Tienda de **demostración**: no toma pedidos reales y no tiene autenticación. N
 
 ```bash
 npm install
-npm run seed      # carga los productos de ejemplo
+SEED_ADMIN_PASSWORD=... npm run seed      # carga los productos de ejemplo (ingresa como admin; SEED_ADMIN_USER por defecto "admin")
 npm run dev       # http://localhost:5173
 ```
 
@@ -21,7 +21,7 @@ El navegador llama a `/gw/...` y Vite lo reenvía al API Gateway en `http://loca
 |---|---|
 | `npm test` | Pruebas de precios, filtros, validaciones y llamadas a la API |
 | `npm run build` | Genera `dist/` |
-| `npm run seed -- 200` | Suma productos genéricos para probar la paginación (solo local) |
+| `SEED_ADMIN_PASSWORD=... npm run seed -- 200` | Suma productos genéricos para probar la paginación (solo local) |
 
 ## Cómo está armada
 

@@ -1,14 +1,43 @@
 // Carga productos de ejemplo por la API. Se puede correr varias veces: no repite códigos.
-// Uso: npm run seed            (6 productos con foto)
-//      npm run seed -- 200     (suma 200 productos genéricos para probar la paginación; solo en local)
+// Escribir en product-service exige un administrador: el script ingresa antes de cargar nada.
+// Uso: SEED_ADMIN_PASSWORD=... npm run seed            (6 productos con foto)
+//      SEED_ADMIN_PASSWORD=... npm run seed -- 200     (suma 200 productos genéricos para probar la paginación; solo en local)
+// Variables: SEED_ADMIN_PASSWORD (obligatoria), SEED_ADMIN_USER (por defecto "admin"), GATEWAY_URL (por defecto http://localhost:8085).
 const GATEWAY = process.env.GATEWAY_URL || 'http://localhost:8085';
 const API = `${GATEWAY}/product-service/api`;
 
+// Errores esperados: se muestran solos, sin traza. (No process.exit: con un fetch en curso rompe Node en Windows.)
+const fail = (message) => { throw Object.assign(new Error(message), { expected: true }); };
+process.on('uncaughtException', (error) => {
+  console.error(error.expected ? error.message : error);
+  process.exitCode = 1;
+});
+
+const password = process.env.SEED_ADMIN_PASSWORD;
+if (!password) fail('Falta la contraseña del administrador: definí la variable SEED_ADMIN_PASSWORD (y SEED_ADMIN_USER si no es "admin").');
+
+async function login() {
+  const response = await fetch(`${GATEWAY}/auth-service/auth/login`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: process.env.SEED_ADMIN_USER || 'admin', password }),
+  });
+  if (response.status === 401) fail('El usuario o la contraseña del administrador no coinciden.');
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data?.token) fail(`No pudimos ingresar como administrador (respuesta ${response.status}).`);
+  return data.token;
+}
+
+const token = await login();
+
+// Los GET son públicos; el token va solo en los POST (las escrituras).
 async function call(path, body) {
   const response = await fetch(API + path, body && {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(body),
   });
   const data = await response.json().catch(() => null);
+  if (body && (response.status === 401 || response.status === 403)) {
+    fail(`El servidor rechazó la escritura en ${path} (${response.status}): el usuario no tiene permiso de administrador o el token venció (dura 30 minutos).`);
+  }
   if (!response.ok) {
     throw Object.assign(new Error(`${response.status} en ${path}: ${data?.mensaje || data?.message || ''}`), { status: response.status });
   }
