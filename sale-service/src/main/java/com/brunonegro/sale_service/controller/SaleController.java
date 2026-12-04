@@ -5,6 +5,7 @@ import com.brunonegro.sale_service.model.Sale;
 import com.brunonegro.sale_service.service.SaleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
@@ -18,30 +19,35 @@ public class SaleController {
     private SaleService saleService;
 
     @GetMapping("/find/all")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public List<SaleDTO> findAll() {
         return saleService.findAll();
     }
 
     @GetMapping("/find/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public SaleDTO findById(@PathVariable Long id) {
         return saleService.findById(id);
     }
 
     @PostMapping("/create")
+    @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.CREATED)
     public SaleDTO create(@RequestParam Long idCarrito) {
         return saleService.save(idCarrito);
     }
 
     @PutMapping("/update/{idSale}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public SaleDTO update(@PathVariable Long idSale, @RequestBody SaleDTO sale) {
         return saleService.update(idSale, sale);
     }
 
     @DeleteMapping("/delete/{idSale}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable Long idSale) {
         saleService.delete(idSale);
