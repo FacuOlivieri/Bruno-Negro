@@ -1,6 +1,6 @@
 # Tienda Bruno Negro (React + Vite)
 
-Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La sesión del cliente guarda su token, pero la tienda todavía no lo manda en los pedidos. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
+Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. El cliente usa su token en `/mi-cuenta` para ver y editar su perfil; el resto de los pedidos (catálogo, carrito, compra) sigue sin mandarlo porque son rutas públicas. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
 
 ## Correrla
 

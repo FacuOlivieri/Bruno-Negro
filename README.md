@@ -2,7 +2,7 @@
 
 E-commerce de artículos eléctricos armado como **microservicios independientes** con Spring Boot y Spring Cloud, con una tienda web en React. Cubre clientes, catálogo de productos, carrito de compras y ventas. Cada servicio tiene su propia base de datos, se descubre por nombre a través de Eureka y se expone por un API Gateway.
 
-> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product` y `sale` los verifican. El carrito sigue abierto a propósito y falta conectar el token de los clientes con la tienda (ver el [roadmap](#estado-y-roadmap)). La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
+> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product` y `sale` los verifican. El cliente ya usa el suyo en la pantalla "Mi cuenta"; el carrito sigue abierto a propósito (ver el [roadmap](#estado-y-roadmap)). La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
 
 ## Stack
 
@@ -293,7 +293,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. E
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
 | GET | `/api/clients/find/all` | ADMIN | Lista de clientes |
-| GET | `/api/clients/find/{id}` | ADMIN | Cliente por id |
+| GET | `/api/clients/find/{id}` | ADMIN o dueño | Cliente por id |
 | GET | `/api/clients/find/{id}/for-sale` | público | Datos del cliente que usa sale-service |
 | GET | `/api/clients/find/email?email=` | ADMIN | Cliente por email |
 | POST | `/api/clients/create` | público | Crear cliente |
@@ -392,13 +392,13 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
 - [x] `client-service`, `product-service` y `sale-service` protegidos con JWT y `@PreAuthorize` (con un test que exige la anotación en cada método), y token reenviado en las llamadas Feign
 - [x] Contraseñas de clientes con BCrypt; el login del cliente devuelve un token y el cliente puede editar solo su cuenta
 - [x] Panel de administración (productos, categorías y fotos) con ingreso de administrador
+- [x] Pantalla "Mi cuenta": el cliente ve y edita su perfil, con su token (`find/{id}` y `update/{id}`); un token vencido o de otra cuenta cierra la sesión con aviso
 
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
 - [ ] Sumar el frontend a `docker-compose` y desplegar en un servidor
-- [ ] Tienda: la sesión del cliente guarda el token pero todavía no lo manda en ningún pedido; falta una pantalla "Mi cuenta" (editar el perfil) y manejar el vencimiento a los 30 minutos
 - [ ] Cerrar `GET /api/clients/find/{id}/for-sale` (público, devuelve nombre, teléfono y dirección por id) y acotar el carrito, que hoy tiene CRUD público: cualquiera puede modificar el carrito de otro si adivina el id
-- [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`, e índice único en el email de los clientes
+- [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar el Circuit Breaker (configuración en `application.yaml`, fallbacks que respondan 503 en vez de datos vacíos) y aplicarlo en `sale-service`
 - [ ] Integrar `config-server` (el módulo existe, pero los servicios todavía no lo usan)
