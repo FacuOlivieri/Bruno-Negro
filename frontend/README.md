@@ -1,6 +1,6 @@
 # Tienda Bruno Negro (React + Vite)
 
-Tienda de **demostración**: no toma pedidos reales y no tiene autenticación. No publicarla antes de agregar autenticación y guardar las contraseñas con hash.
+Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La sesión del cliente guarda su token, pero la tienda todavía no lo manda en los pedidos. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
 
 ## Correrla
 
