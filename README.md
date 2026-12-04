@@ -2,7 +2,7 @@
 
 E-commerce de artículos eléctricos armado como **microservicios independientes** con Spring Boot y Spring Cloud, con una tienda web en React. Cubre clientes, catálogo de productos, carrito de compras y ventas. Cada servicio tiene su propia base de datos, se descubre por nombre a través de Eureka y se expone por un API Gateway.
 
-> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales y todavía no tiene autenticación. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
+> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Ya existe un servicio de login con JWT (`auth-service`), pero **todavía no protege** los endpoints de los demás servicios. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
 
 ## Stack
 
@@ -14,6 +14,7 @@ E-commerce de artículos eléctricos armado como **microservicios independientes
 | Service discovery | Netflix Eureka (server + clients) |
 | Comunicación entre servicios | OpenFeign + Spring Cloud LoadBalancer |
 | Resiliencia | Resilience4j (Circuit Breaker y Retry) |
+| Seguridad | Spring Security, JWT (`java-jwt`, HMAC256) y BCrypt en `auth-service` |
 | Persistencia | Spring Data JPA / Hibernate, MySQL (una base por servicio) |
 | Frontend | React 19, React Router, Vite; Dockerfile con Caddy |
 | Entorno | Docker Compose, Maven Wrapper, Lombok, Actuator |
@@ -26,6 +27,9 @@ flowchart TB
     GW --> SVC
     EU[eureka-server] -. descubrimiento .- GW
     EU -. registro .- SVC
+    EU -. registro .- AU[auth-service]
+    GW --> AU
+    AU --- DB5[(Auth)]
 
     subgraph SVC[Microservicios: las flechas son llamadas Feign]
         SA[sale-service] --> CA[cart-service]
@@ -46,6 +50,7 @@ Los servicios no conocen host ni puerto de los demás: se llaman por nombre (`@F
 |---|---|---|---|---|
 | `api-gateway` | 80 (8085 en Docker) | Punto de entrada único | — | los cuatro servicios |
 | `eureka-server` | 8761 | Registro y descubrimiento de servicios | — | — |
+| `auth-service` | 9100 | Login y emisión de tokens JWT; usuarios, roles y permisos | `BN_auth` | — |
 | `client-service` | 8000 | Alta, consulta y login de clientes | `BN_clientes` | — |
 | `product-service` | 9001 | Productos (con 3 descuentos encadenados) y categorías | `BN_productos` | — |
 | `cart-service` | 7000 | Carrito por cliente; calcula precios y totales | `BN_carritos` | client, product |
@@ -182,17 +187,24 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 
 **Resiliencia.** `cart-service` protege sus llamadas a otros servicios con Circuit Breaker y Retry de Resilience4j. Limitación conocida: si falla agregar un producto, el fallback responde `200` con un carrito vacío (`idCart: 0`). El frontend lo trata como error; corregirlo en el backend está en el roadmap.
 
+**Seguridad: `auth-service` emite tokens, los demás servicios los verificarán.** `POST /auth/login` valida usuario y contraseña (BCrypt) y devuelve un JWT firmado con HMAC256 que dura 30 minutos. El token lleva en el claim `authorities` el rol (`ROLE_ADMIN`) y los permisos (`READ`, `CREATE`, `UPDATE`, `DELETE`). La cadena de filtros es stateless: `JwtTokenValidator` lee el header `Authorization: Bearer` antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de la tienda (`Client`). Estado actual: solo `auth-service` tiene la cadena de filtros; proteger `client`, `product`, `cart` y `sale` (con la misma clave y el mismo emisor) está en el roadmap.
+
 ## Cómo correrlo
 
 ### Con Docker (recomendado)
 
 Requisitos: Docker Desktop y, para la tienda, Node.js 24.
 
-1. Crear un archivo `.env` en la raíz con la contraseña de MySQL:
+1. Crear un archivo `.env` en la raíz (está ignorado por Git):
 
 ```
 DB_PASSWORD=elegi_una_clave
+PRIVATE_SEC_KEY=<clave de firma de los tokens: openssl rand -base64 32>
+USER_SEC=BRUNO-NEGRO-AUTH
+ADMIN_PASSWORD=<contraseña del usuario admin>
 ```
+
+`PRIVATE_SEC_KEY` y `USER_SEC` son obligatorias: sin ellas `docker compose` no arranca. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario `admin` con la base de `auth-service` vacía; si no se define, no se crea ningún usuario.
 
 2. Levantar el backend:
 
@@ -225,8 +237,11 @@ cd client-service  && ./mvnw spring-boot:run   # 2. el resto, en cualquier orden
 cd product-service && ./mvnw spring-boot:run
 cd cart-service    && ./mvnw spring-boot:run
 cd sale-service    && ./mvnw spring-boot:run
+cd auth-service    && ./mvnw spring-boot:run   # requiere PRIVATE_SEC_KEY, USER_SEC y, la primera vez, ADMIN_PASSWORD
 cd api-gateway     && ./mvnw spring-boot:run   # usa el puerto 80
 ```
+
+Para `auth-service` las tres variables tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
 
 En Windows usar `mvnw.cmd`. Para que la tienda use este gateway, definir `GATEWAY_URL=http://localhost:80`.
 
@@ -249,6 +264,20 @@ http://localhost:8085/<nombre-del-servicio>/api/...
 ```
 
 Por ejemplo: `http://localhost:8085/product-service/api/products/find/all`.
+
+### auth-service: `/auth`
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| POST | `/auth/login` | Recibe `{"username","password"}` y devuelve `{"username","msg","token"}`. 401 si las credenciales son incorrectas o la cuenta está deshabilitada o bloqueada |
+
+```bash
+curl -X POST http://localhost:8085/auth-service/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"<ADMIN_PASSWORD>"}'
+```
+
+El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. Hoy el único servicio con la cadena de filtros es `auth-service`, y no tiene rutas protegidas todavía.
 
 ### client-service: `/api/clients`
 
@@ -343,11 +372,14 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
 - [x] Circuit Breaker y Retry en `cart-service` (primera versión)
 - [x] Tests unitarios de `product-service`
 - [x] Tienda en React: catálogo, producto, registro e ingreso, carrito y confirmación
+- [x] `auth-service`: login con JWT y BCrypt, usuarios, roles y permisos, y cadena de filtros stateless
 
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
 - [ ] Sumar el frontend a `docker-compose` y desplegar en un servidor
-- [ ] Seguridad: contraseñas con BCrypt y JWT validado en el gateway (hoy las contraseñas están en texto plano)
+- [ ] Proteger `client`, `product`, `cart` y `sale` con el JWT (filtro, reglas por ruta y `@PreAuthorize`) y reenviar el token en las llamadas Feign entre servicios
+- [ ] Conectar la tienda con el login: guardar el token y definir cómo se autentican los clientes (hoy sus contraseñas siguen en texto plano en `client-service`)
+- [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar el Circuit Breaker (configuración en `application.yaml`, fallbacks que respondan 503 en vez de datos vacíos) y aplicarlo en `sale-service`
 - [ ] Integrar `config-server` (el módulo existe, pero los servicios todavía no lo usan)
 - [ ] Unificar el formato de error y el nombre de la base de ventas
@@ -364,6 +396,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
 Bruno-Negro/
 ├── api-gateway/        Punto de entrada único
 ├── eureka-server/      Registro de servicios
+├── auth-service/       Login, tokens JWT, usuarios, roles y permisos
 ├── client-service/     Clientes y login
 ├── product-service/    Productos y categorías
 ├── cart-service/       Carritos y cálculo de precios
