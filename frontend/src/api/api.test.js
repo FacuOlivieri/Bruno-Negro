@@ -92,19 +92,23 @@ describe('clients', () => {
     fakeNetwork([401, { message: 'Email o contraseña incorrectos.' }]);
     await expect(login('a@b.com', 'x')).rejects.toMatchObject({ status: 401, message: 'Email o contraseña incorrectos.' });
   });
-  test('returns the client from the login response, with a single call', async () => {
-    const calls = fakeNetwork([200, { idClient: 1 }]);
-    await expect(login('a@b.com', 'x')).resolves.toEqual({ idClient: 1 });
+  test('returns the client with its token, with a single call', async () => {
+    const calls = fakeNetwork([200, { client: { idClient: 1 }, token: 'jwt' }]);
+    await expect(login('a@b.com', 'x')).resolves.toEqual({ idClient: 1, token: 'jwt' });
     expect(calls).toEqual(['POST /gw/client-service/api/clients/loginRequest']);
   });
   test('marks the email field when the backend says it already exists', async () => {
-    fakeNetwork([409, { message: 'Ya hay una cuenta con ese email.' }]);
+    const calls = fakeNetwork([409, { message: 'Ya hay una cuenta con ese email.' }]);
     await expect(register({ email: 'a@b.com' })).rejects.toMatchObject({ status: 409, field: 'email' });
+    expect(calls).toHaveLength(1);
   });
-  test('registers a new client', async () => {
-    const calls = fakeNetwork([201, { idClient: 2 }]);
-    await expect(register({ email: 'a+b@c.com' })).resolves.toEqual({ idClient: 2 });
-    expect(calls).toEqual(['POST /gw/client-service/api/clients/create']);
+  test('registers a new client and logs in to get the token', async () => {
+    const calls = fakeNetwork([201, { idClient: 2 }], [200, { client: { idClient: 2 }, token: 'jwt' }]);
+    await expect(register({ email: 'a+b@c.com', password: '1234' })).resolves.toEqual({ idClient: 2, token: 'jwt' });
+    expect(calls).toEqual([
+      'POST /gw/client-service/api/clients/create',
+      'POST /gw/client-service/api/clients/loginRequest',
+    ]);
   });
   test('does not mark a field when the server is down', async () => {
     fakeNetwork([503, {}]);
