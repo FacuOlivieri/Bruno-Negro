@@ -2,6 +2,7 @@ package com.brunonegro.auth_service.config;
 
 import com.brunonegro.auth_service.config.filter.JwtTokenValidator;
 import com.brunonegro.auth_service.utils.JwtUtils;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,6 +32,8 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // The internal /error dispatch skips the JWT filter; without this a 403, 404 or 405 would turn into a 401
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/auth/**").permitAll()
                         // Role rules: hasRole("X") checks the "ROLE_X" authority
                         // .requestMatchers("/admin/**").hasRole("ADMIN")
