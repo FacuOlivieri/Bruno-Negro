@@ -41,9 +41,9 @@ public class ClientController {
         return clientService.findById(id);
     }
 
-    // Public on purpose: cart-service and sale-service call it before a client has a token. It never returns the email
+    // cart-service and sale-service call it forwarding the caller's token. It never returns the email
     @GetMapping("/find/{id}/for-sale")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #id")
     @ResponseStatus(HttpStatus.OK)
     public ClientForSaleResponseDTO findForSaleById(@PathVariable long id) {
         return clientService.findForSaleById(id);

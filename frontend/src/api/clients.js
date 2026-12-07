@@ -3,8 +3,8 @@ import { request } from './http';
 const BASE = '/client-service/api/clients';
 
 // El backend responde 401 si los datos no coinciden. Si coinciden devuelve { client, token };
-// el token queda guardado junto al cliente en la sesión; api/http.js lo manda solo al ver o editar
-// la cuenta (las rutas de la tienda son públicas y un token vencido las rompería).
+// el token queda guardado junto al cliente en la sesión; api/http.js lo manda solo en la cuenta, el
+// carrito y la compra (el catálogo es público y un token vencido lo rompería).
 export async function login(email, password) {
   const { client, token } = await request(`${BASE}/loginRequest`, { method: 'POST', body: { email, password } });
   return { ...client, token };

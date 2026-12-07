@@ -42,6 +42,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "El body de la request es invalido o esta incompleto");
     }
 
+    //////////////////////////////////////////   401 / 403   //////////////////////////////////////////
+
+    //cart-service o client-service rechazaron el token reenviado (ej: el carrito es de otro): no es un 502
+    @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
+    public ResponseEntity<ErrorHandler> handleFeignAuth(FeignException exception, HttpServletRequest request) {
+        return build(HttpStatus.valueOf(exception.status()), "Access denied");
+    }
+
     //////////////////////////////////////////   502 / 500   //////////////////////////////////////////
 
     /*

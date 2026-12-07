@@ -13,13 +13,16 @@ export default function AddButton({ idProduct, quantity = 1, label = 'Agregar', 
   const [sending, setSending] = useState(false);
   const valid = Number.isInteger(quantity) && quantity > 0;
 
+  const toLogin = () =>
+    navigate('/ingresar', { state: { from: pathname + search, add: { idProduct, quantity } } });
+
   async function click() {
     if (!valid) {
       setResult({ error: 'La cantidad tiene que ser un número entero mayor que cero.' });
       return;
     }
     if (!client) {
-      navigate('/ingresar', { state: { from: pathname + search, add: { idProduct, quantity } } });
+      toLogin();
       return;
     }
     setSending(true);
@@ -28,7 +31,9 @@ export default function AddButton({ idProduct, quantity = 1, label = 'Agregar', 
       await add(idProduct, quantity);
       setResult({ ok: 'Agregado al carrito' });
     } catch (error) {
-      setResult({ error: error.message });
+      // Sesión vencida o ajena: api/http.js ya la cerró; se ingresa de nuevo y el producto queda pendiente.
+      if (error.status === 401 || error.status === 403) toLogin();
+      else setResult({ error: error.message });
     } finally {
       setSending(false);
     }

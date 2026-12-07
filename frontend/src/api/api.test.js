@@ -166,13 +166,11 @@ describe('client account', () => {
   });
   test('the token is not sent to public routes, and a 401 there keeps the session', async () => {
     clientSignIn({ idClient: 1, token: 'jwt-client' });
-    fakeNetwork([200, { client: {}, token: 'c' }], [201, {}], [401, {}], [200, []], [200, cart()], [200, {}]);
+    fakeNetwork([200, { client: {}, token: 'c' }], [201, {}], [401, {}], [200, []]);
     await login('a@b.com', 'x');
     await register({ email: 'a@b.com', password: 'x' }).catch(() => {});
     await request('/product-service/api/products/find/all');
-    await request('/cart-service/api/carts/create', { method: 'POST', body: {} });
-    await request('/sale-service/api/sales/create', { method: 'POST', body: {} });
-    for (let i = 0; i < 6; i++) expect(sent(i)).toBeUndefined();
+    for (let i = 0; i < 4; i++) expect(sent(i)).toBeUndefined();
     expect(getClientToken()).toBe('jwt-client');
   });
   test('the client token does not leak to the admin writes, nor the admin token to the account', async () => {

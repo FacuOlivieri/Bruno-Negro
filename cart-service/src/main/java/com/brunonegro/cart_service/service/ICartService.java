@@ -12,6 +12,8 @@ public interface ICartService {
 
     CartDTO findById(Long id);
 
+    boolean isOwner(Long idCart, String username);
+
     CartDTO findByIdUser(Long idUser);
 
     CartDTO create(CartRequestDTO request);
