@@ -16,7 +16,7 @@ E-commerce de artículos eléctricos armado como **microservicios independientes
 | Resiliencia | Resilience4j (Circuit Breaker y Retry) |
 | Seguridad | Spring Security, JWT (`java-jwt`, HMAC256) y BCrypt en `auth-service` |
 | Persistencia | Spring Data JPA / Hibernate, MySQL (una base por servicio) |
-| Frontend | React 19, React Router, Vite; Dockerfile con Caddy |
+| Frontend | React 19, React Router, Vite; en Docker se sirve con Caddy |
 | Entorno | Docker Compose, Maven Wrapper, Lombok, Actuator |
 
 ## Arquitectura
@@ -44,13 +44,14 @@ flowchart TB
     CL --- DB1[(Clientes)]
 ```
 
-Los servicios no conocen host ni puerto de los demás: se llaman por nombre (`@FeignClient(name = "client-service")`) y Eureka + LoadBalancer resuelven la instancia. El gateway genera las rutas a partir de lo registrado en Eureka.
+Los servicios no conocen host ni puerto de los demás: se llaman por nombre (`@FeignClient(name = "client-service")`) y Eureka + LoadBalancer resuelven la instancia. El gateway genera las rutas a partir de lo registrado en Eureka, salvo `config-server`, que queda fuera.
 
 | Servicio | Puerto | Responsabilidad | Base de datos | Llama a |
 |---|---|---|---|---|
+| `frontend` | 3000 en Docker (5173 con `npm run dev`) | Tienda web; reenvía `/gw` al gateway | — | api-gateway |
 | `api-gateway` | 80 (8085 en Docker) | Punto de entrada único | — | los cuatro servicios |
-| `eureka-server` | 8761 | Registro y descubrimiento de servicios | — | — |
-| `config-server` | 8888 | Sirve la configuración de `config-data/` desde GitHub; por ahora solo la usa `client-service` | — | GitHub |
+| `eureka-server` | 8761 | Registro y descubrimiento de servicios (pide usuario y contraseña) | — | — |
+| `config-server` | 8888 | Sirve la configuración de `config-data/` desde GitHub; por ahora solo la usa `client-service` (pide usuario y contraseña) | — | GitHub |
 | `auth-service` | 9100 | Login y emisión de tokens JWT; usuarios, roles y permisos | `BN_auth` | — |
 | `client-service` | 8000 | Alta, consulta y login de clientes | `BN_clientes` | — |
 | `product-service` | 9001 | Productos (con 3 descuentos encadenados) y categorías | `BN_productos` | — |
@@ -199,13 +200,15 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 
 Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito, y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
 
+**Eureka y config-server con HTTP Basic.** El gateway y los servicios reenvían tokens de usuarios y administradores a lo que figure en Eureka: sin autenticación, cualquiera podía registrar una instancia falsa y recibirlos. Hoy los dos servidores piden usuario y contraseña en todas sus rutas (incluido el panel de Eureka), las contraseñas salen de variables de entorno sin valor por defecto y en Docker los puertos 8761 y 8888 se publican solo en `127.0.0.1`. El gateway no genera ruta hacia `config-server` (`include-expression`). La contraseña de Eureka viaja dentro de la URL `defaultZone`, así que solo admite letras, números y `. _ ~ -`: con otros caracteres `eureka-server` no arranca.
+
 Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de la tienda (`Client`). Un token vencido o alterado devuelve 401 incluso en las rutas públicas, porque el filtro lo rechaza antes.
 
 ## Cómo correrlo
 
 ### Con Docker (recomendado)
 
-Requisitos: Docker Desktop y, para la tienda, Node.js 24.
+Requisitos: Docker Desktop y, para cargar productos de ejemplo o desarrollar la tienda, Node.js 24.
 
 1. Crear un archivo `.env` en la raíz (está ignorado por Git):
 
@@ -214,24 +217,26 @@ DB_PASSWORD=elegi_una_clave
 PRIVATE_SEC_KEY=<clave de firma de los tokens: openssl rand -base64 32>
 USER_SEC=BRUNO-NEGRO-AUTH
 ADMIN_PASSWORD=<contraseña del usuario admin>
+EUREKA_PASSWORD=<openssl rand -hex 32>
+CONFIG_SERVER_PASSWORD=<openssl rand -hex 32, otra distinta>
 ```
 
-`PRIVATE_SEC_KEY` y `USER_SEC` son obligatorias: sin ellas `docker compose` no arranca. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario `admin` con la base de `auth-service` vacía; si no se define, no se crea ningún usuario. Cambiarla después no tiene efecto. El panel de administración y `npm run seed` ingresan con ese usuario.
+`PRIVATE_SEC_KEY`, `USER_SEC`, `EUREKA_PASSWORD` y `CONFIG_SERVER_PASSWORD` son obligatorias: sin ellas `docker compose` no arranca. Los usuarios de Eureka y de `config-server` son `eureka` y `config`; se cambian con `EUREKA_USER` y `CONFIG_SERVER_USER` (opcionales). `EUREKA_USER` y `EUREKA_PASSWORD` van dentro de una URL: usar solo letras, números y `. _ ~ -`. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario `admin` con la base de `auth-service` vacía; si no se define, no se crea ningún usuario. Cambiarla después no tiene efecto. El panel de administración y `npm run seed` ingresan con ese usuario.
 
-2. Levantar el backend:
+2. Levantar todo (backend y tienda). `--build` es necesario para no reusar imágenes viejas:
 
 ```bash
 docker compose up --build -d
 ```
 
-3. Esperar a que los servicios aparezcan en el panel de Eureka, <http://localhost:8761>. La API queda en <http://localhost:8085>; en los primeros segundos puede responder `503`.
+3. Esperar a que los servicios aparezcan en el panel de Eureka, <http://localhost:8761> (pide el usuario `eureka` y `EUREKA_PASSWORD`). La tienda queda en <http://localhost:3000> y la API en <http://localhost:8085>; en los primeros segundos puede responder `503`.
 
-4. Levantar la tienda:
+4. Cargar productos de ejemplo y, solo si se va a modificar la tienda, levantarla con recarga en caliente:
 
 ```bash
 cd frontend
 npm install
-npm run seed      # carga productos de ejemplo
+SEED_ADMIN_PASSWORD=<ADMIN_PASSWORD> npm run seed
 npm run dev       # http://localhost:5173
 ```
 
@@ -254,13 +259,15 @@ cd auth-service    && ./mvnw spring-boot:run   # requiere PRIVATE_SEC_KEY, USER_
 cd api-gateway     && ./mvnw spring-boot:run   # usa el puerto 80
 ```
 
+Todos los procesos, incluido `eureka-server`, necesitan `EUREKA_PASSWORD` con el mismo valor; sin ella los clientes arrancan pero no logran registrarse. `config-server` y `client-service` necesitan además `CONFIG_SERVER_PASSWORD`. Sin Docker, 8761 y 8888 escuchan en todas las interfaces: solo los protege la contraseña.
+
 Para `auth-service` las tres variables tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
 
 `client-service`, `product-service`, `cart-service` y `sale-service` también necesitan `PRIVATE_SEC_KEY` y `USER_SEC` en su entorno, con los mismos valores.
 
-En Windows usar `mvnw.cmd`. Para que la tienda use este gateway, definir `GATEWAY_URL=http://localhost:80`.
+En Windows usar `mvnw.cmd`. La tienda se levanta con `npm run dev` en `frontend/`; para que use este gateway, definir `GATEWAY_URL=http://localhost:80`.
 
-`config-server` lee `config-data/` de la rama `main` **en GitHub**, no de la copia local: necesita internet, y un cambio ahí recién se aplica después de hacer push y reiniciar el servicio. Para las claves que están en los dos lados, `config-data/client-service.yaml` pisa al `application.yaml` de `client-service`.
+`config-server` lee `config-data/` de la rama `main` **en GitHub**, no de la copia local: necesita internet, y un cambio ahí recién se aplica después de hacer push y reiniciar el servicio. Para las claves que están en los dos lados, `config-data/client-service.yaml` pisa al `application.yaml` de `client-service`, salvo `eureka.client.service-url.defaultZone`: está en un documento aparte para que gane el local.
 
 ### Tests
 
@@ -394,7 +401,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 **Hecho**
 - [x] Eureka, descubrimiento y Feign entre los cuatro servicios
 - [x] API Gateway como punto de entrada único
-- [x] Docker Compose para MySQL, Eureka, el gateway y los cuatro servicios
+- [x] Docker Compose para MySQL, Eureka, `config-server`, el gateway, los cinco servicios y la tienda
 - [x] CRUD de clientes, productos, categorías, carritos y ventas
 - [x] Manejo global de excepciones en cada servicio
 - [x] Venta con foto del carrito y vaciado post-commit
@@ -406,11 +413,12 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 - [x] `cart-service` protegido con JWT: carrito, compra y `for-sale` solo para el dueño o un `ADMIN`
 - [x] Contraseñas de clientes con BCrypt; el login del cliente devuelve un token y el cliente puede editar solo su cuenta
 - [x] Panel de administración (productos, categorías y fotos) con ingreso de administrador
+- [x] Eureka y `config-server` con HTTP Basic, puertos solo locales en Docker y `config-server` fuera del gateway
 - [x] Pantalla "Mi cuenta": el cliente ve y edita su perfil, con su token (`find/{id}` y `update/{id}`); un token vencido o de otra cuenta cierra la sesión con aviso
 
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
-- [ ] Sumar el frontend a `docker-compose` y desplegar en un servidor
+- [ ] Desplegar en un servidor, con HTTPS
 - [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar el Circuit Breaker (configuración en `application.yaml`, fallbacks que respondan 503 en vez de datos vacíos) y aplicarlo en `sale-service`

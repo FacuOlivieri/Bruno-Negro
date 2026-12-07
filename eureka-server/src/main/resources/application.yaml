@@ -2,6 +2,12 @@ spring:
   application:
     name: eureka-server
 
+# Sin default a propósito: sin la contraseña no arranca
+security:
+  basic:
+    user: ${EUREKA_USER:eureka}
+    password: ${EUREKA_PASSWORD}
+
 server:
   port: 8761
 
@@ -10,4 +16,6 @@ eureka:
     register-with-eureka: false
     fetch-registry: false
   instance:
+    # Sin esto se toma a sí mismo (localhost) como réplica y la autenticación lo rechaza con 401
+    hostname: localhost
     lease-renewal-interval-in-seconds: 0
