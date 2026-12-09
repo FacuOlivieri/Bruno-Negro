@@ -34,9 +34,14 @@ public class DataInitializer implements CommandLineRunner {
     @Autowired
     private PasswordEncoder passwordEncoder;
 
+    private static final int MIN_ADMIN_PASSWORD_LENGTH = 12;
+
     // No default on purpose: there is no built-in admin password
     @Value("${ADMIN_PASSWORD:}")
     private String adminPassword;
+
+    @Value("${ADMIN_USER:admin}")
+    private String adminUser;
 
     @Override
     public void run(String... args) {
@@ -46,6 +51,14 @@ public class DataInitializer implements CommandLineRunner {
         if (adminPassword.isBlank()) {
             log.warn("ADMIN_PASSWORD is not set: no admin user was created");
             return;
+        }
+        // Checked only when the admin is about to be created: once it exists the variables are ignored
+        if (adminUser.isBlank()) {
+            throw new IllegalStateException("ADMIN_USER is set but blank: set a username or remove the variable (default: admin)");
+        }
+        if (adminPassword.length() < MIN_ADMIN_PASSWORD_LENGTH) {
+            throw new IllegalStateException("ADMIN_PASSWORD must be at least " + MIN_ADMIN_PASSWORD_LENGTH
+                    + " characters: the admin account is reachable from the internet (generate one with: openssl rand -hex 16)");
         }
 
         Permission read = permissionRepository.save(Permission.builder().permissionName("READ").build());
@@ -63,7 +76,7 @@ public class DataInitializer implements CommandLineRunner {
                 .build());
 
         userRepository.save(UserSec.builder()
-                .username("admin")
+                .username(adminUser)
                 .password(passwordEncoder.encode(adminPassword))
                 .enabled(true)
                 .accountNotExpired(true)
@@ -72,6 +85,6 @@ public class DataInitializer implements CommandLineRunner {
                 .rolesList(Set.of(admin))
                 .build());
 
-        log.info("Seeded roles ADMIN, USER and user 'admin'");
+        log.info("Seeded roles ADMIN, USER and user '{}'", adminUser);
     }
 }

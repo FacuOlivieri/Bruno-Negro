@@ -1,16 +1,35 @@
+# Tope de memoria de cada JVM: son 8 servicios Java en una sola máquina. Valores sin probar con carga: ajustar mirando `docker stats`.
+# -Xmx es solo el heap: el consumo real suma metaspace, pilas de hilos y buffers directos (de ahí el tope de metaspace).
+# ExitOnOutOfMemoryError: sin memoria la JVM termina y `restart: unless-stopped` la levanta, en vez de quedar colgada.
+x-java-env: &java-env
+  JAVA_TOOL_OPTIONS: -Xms64m -Xmx320m -XX:+ExitOnOutOfMemoryError -XX:MaxMetaspaceSize=160m
+
+# Los logs de cada contenedor rotan: sin tope, json-file crece hasta llenar el disco del servidor.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+
 services:
   eureka-server:
     build: ./eureka-server
+    restart: unless-stopped
+    logging: *default-logging
     ports:
       - "127.0.0.1:8761:8761"
     environment:
+      <<: *java-env
       EUREKA_USER: ${EUREKA_USER:-eureka}
       EUREKA_PASSWORD: ${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}
   config-server:
     build: ./config-server
+    restart: unless-stopped
+    logging: *default-logging
     ports:
       - "127.0.0.1:8888:8888"
     environment:
+      <<: *java-env
       CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:-config}
       CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?Set CONFIG_SERVER_PASSWORD in .env (openssl rand -hex 32)}
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
@@ -19,15 +38,17 @@ services:
         condition: service_started
   client-service:
     build: ./client-service
-    restart: on-failure
+    restart: unless-stopped
+    logging: *default-logging
     environment:
+      <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_clientes?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       SPRING_CLOUD_CONFIG_URI: http://config-server:8888
       CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:-config}
       CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?Set CONFIG_SERVER_PASSWORD in .env (openssl rand -hex 32)}
-      DB_PASSWORD: ${DB_PASSWORD}
-      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -hex 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
     depends_on:
@@ -39,11 +60,14 @@ services:
         condition: service_started
   sale-service:
     build: ./sale-service
+    restart: unless-stopped
+    logging: *default-logging
     environment:
+      <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_ventas?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
-      DB_PASSWORD: ${DB_PASSWORD}
-      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -hex 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
     depends_on:
       mysql:
@@ -52,12 +76,15 @@ services:
         condition: service_started
   product-service:
     build: ./product-service
+    restart: unless-stopped
+    logging: *default-logging
     environment:
+      <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_productos?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
-      DB_PASSWORD: ${DB_PASSWORD}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
       UPLOAD_DIR: /app/uploads
-      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -hex 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
     volumes:
       - product-images:/app/uploads
@@ -68,11 +95,14 @@ services:
         condition: service_started
   cart-service:
     build: ./cart-service
+    restart: unless-stopped
+    logging: *default-logging
     environment:
+      <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_carritos?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
-      DB_PASSWORD: ${DB_PASSWORD}
-      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -hex 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
     depends_on:
       mysql:
@@ -81,13 +111,16 @@ services:
         condition: service_started
   auth-service:
     build: ./auth-service
-    restart: on-failure
+    restart: unless-stopped
+    logging: *default-logging
     environment:
+      <<: *java-env
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_auth?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
-      DB_PASSWORD: ${DB_PASSWORD}
-      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -hex 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
+      ADMIN_USER: ${ADMIN_USER:-admin}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
     depends_on:
@@ -97,24 +130,43 @@ services:
         condition: service_started
   api-gateway:
     build: ./api-gateway
+    restart: unless-stopped
+    logging: *default-logging
+    # Solo en loopback: por ahí entra el seed del servidor. El resto del tráfico pasa por Caddy, que es quien
+    # pone X-Forwarded-For; si el puerto estuviera abierto, cualquiera lo falsificaría y se saltaría el límite de pedidos.
     ports:
-      - "8085:80"
+      - "127.0.0.1:8085:80"
     environment:
+      <<: *java-env
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
     depends_on:
       eureka-server:
         condition: service_started
   frontend:
     build: ./frontend
+    restart: unless-stopped
+    logging: *default-logging
+    # Local: http://localhost:3000. En el servidor: HTTP_PORT=80, HTTPS_PORT=443 y SITE_ADDRESS=tudominio.com (Caddy saca el certificado solo).
+    # Con SITE_ADDRESS definido, HTTP_PORT y HTTPS_PORT tienen que ser 80 y 443: si no, Let's Encrypt no llega a Caddy
+    # y el certificado no se emite. El UDP de HTTPS_PORT es HTTP/3 (QUIC).
     ports:
-      - "3000:80"
+      - "${HTTP_PORT:-3000}:80"
+      - "${HTTPS_PORT:-3443}:443"
+      - "${HTTPS_PORT:-3443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
     depends_on:
       api-gateway:
         condition: service_started
   mysql:
     image: mysql:8
+    restart: unless-stopped
+    logging: *default-logging
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env (openssl rand -hex 32)}
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -125,3 +177,6 @@ services:
 volumes:
   mysql-data:
   product-images:
+  # El certificado de Caddy: si se pierde con el contenedor, Let's Encrypt limita cuántos se pueden pedir por dominio.
+  caddy-data:
+  caddy-config:
