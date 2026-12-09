@@ -16,6 +16,26 @@ spring:
 server:
     port: 80
 
+# Límite de pedidos por IP (RateLimitFilter): máximo de pedidos en cada ventana. Estos son los valores por defecto del código.
+# Las ventanas son duraciones con unidad (30s, 1m, 1h) y deben ser de al menos 1s: un número sin unidad
+# cuenta como milisegundos y el gateway no arranca. `max` y `max-entries` deben ser mayores que 0.
+# Los clientes IPv6 cuentan por su prefijo /64. `guest` cubre el token de invitado y la creación de su carrito.
+rate-limit:
+  # Tope de contadores en memoria (uno por IP y grupo); lleno, los clientes nuevos reciben 429.
+  max-entries: 50000
+  login:
+    max: 10
+    window: 1m
+  signup:
+    max: 5
+    window: 1h
+  guest:
+    max: 10
+    window: 1m
+  purchase:
+    max: 10
+    window: 1m
+
 
 eureka:
   client:

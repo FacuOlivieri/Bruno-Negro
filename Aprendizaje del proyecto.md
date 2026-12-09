@@ -74,3 +74,16 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - `SaleService.findAll` devuelve lista vacía en vez de 404: una tienda sin ventas no es un error.
 
 **Para la próxima:** dos emisores de token no obligan a dos pantallas; el front puede decidir por la forma del dato. Y una ruta que cambia de dueño (cliente a admin) hay que cambiarla en tres lugares a la vez: gateway, regla de sesión del front y permiso del servicio.
+
+## Del local al servidor
+
+**Problema:** el proyecto andaba en `localhost`, pero en internet un login sin límite se puede adivinar a fuerza bruta, el gateway publicado en todas las interfaces se salta a Caddy y los secretos de ejemplo sirven de contraseña real.
+
+**Solución:**
+- El puerto del gateway queda en `127.0.0.1`. El límite de pedidos (`RateLimitFilter`) cuenta por IP y la saca de `X-Forwarded-For`, que solo es confiable si todo el tráfico pasa por Caddy; con el puerto abierto, cualquiera falsificaría el header.
+- El límite vive en el borde (gateway), en memoria y con ventana fija: sin Redis ni dependencias nuevas. El filtro corre antes del `RewritePath` del discovery locator para ver la ruta pública (`/auth-service/auth/login`), no la que recibe el servicio. Lo que no cubre: límite por usuario (con muchas IP se esquiva), bloqueo de cuentas y más de una instancia del gateway.
+- Los secretos débiles fallan al arrancar con un mensaje que dice por qué (`PRIVATE_SEC_KEY` de 32 o más en los dos servicios que firman, `ADMIN_PASSWORD` de 12 o más al crear el admin, `DB_PASSWORD` obligatoria en Compose). Una contraseña corta que ya no se usa no impide arrancar.
+- Caddy saca el certificado de HTTPS solo si recibe `SITE_ADDRESS`, y lo guarda en un volumen (si se pierde, Let's Encrypt limita cuántos se pueden pedir). Los puertos 80 y 443 salen de variables, así el local sigue en 3000.
+- Cabeceras de seguridad en Caddy: CSP con `default-src 'self'` (la tienda no carga nada de afuera), `nosniff`, `frame-ancestors 'none'` y HSTS de una semana: uno largo no se puede deshacer.
+
+**Para la próxima:** pensar cada puerto y cada variable como si estuvieran en internet desde el primer día, y que lo débil falle fuerte al arrancar. Un límite por IP solo sirve si se sabe de dónde sale la IP.

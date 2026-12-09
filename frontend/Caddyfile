@@ -2,6 +2,15 @@
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		# La tienda no carga nada de afuera: scripts, estilos, fuentes e imágenes salen de este mismo origen.
+		Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		# Una semana mientras sea demo: HSTS no se puede deshacer antes de que venza. Subirlo cuando el sitio sea estable.
+		Strict-Transport-Security "max-age=604800"
+	}
+
 	handle_path /gw/* {
 		reverse_proxy {$GATEWAY_UPSTREAM:api-gateway:80}
 	}

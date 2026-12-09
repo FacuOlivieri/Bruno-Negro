@@ -226,7 +226,11 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 - **La tienda no guarda tokens.** Los dos logins, además de devolver el JWT en el body (para curl, `npm run seed` y otros clientes), lo dejan en una cookie `HttpOnly`, `SameSite=Strict`, `Secure`, que dura lo mismo que el token: `bn_admin_token` y `bn_client_token`. Quien no tiene cuenta recibe de `client-service` (`POST /api/clients/guest`) un token de invitado (`guest-{uuid}`, rol `ROLE_GUEST`, 7 días) en `bn_guest_token`. Un filtro de `api-gateway` (`CookieAuthFilter`) la convierte en `Authorization: Bearer` solo donde hace falta: la del admin en las escrituras de `product-service` y en la lectura de ventas (`GET /api/sales/find/**`, solo ella: nunca entra al flujo de compra); la del cliente en `find/{id}`, `update/{id}`, `cart-service` y `sale-service` (en estos dos, si no hay cookie de cliente, la de invitado). Si el pedido ya trae `Authorization`, gana ese header.
 - **CSRF.** El gateway usa la cookie solo si el pedido trae el header `X-Requested-With`: otro origen no puede agregarlo sin un preflight CORS, y no hay CORS configurado. Quien agregue CORS tiene que revisar esta protección. Como el navegador no puede borrar una cookie `HttpOnly`, cada sesión se cierra con su `DELETE .../logout`, que la vence (el token sigue siendo válido hasta que expira).
 
-Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito (`client-{id}` o el `guestId` del invitado; un invitado solo crea carritos sin `idUser`, y su nombre `guest-{uuid}` nunca coincide con una regla de cliente), y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra (acepta a cualquier autenticado, invitados incluidos). Cualquiera puede pedir un token de invitado, así que cualquiera puede crear carritos y ventas de prueba: no hay límite de pedidos ni limpieza de carritos abandonados. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
+Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito (`client-{id}` o el `guestId` del invitado; un invitado solo crea carritos sin `idUser`, y su nombre `guest-{uuid}` nunca coincide con una regla de cliente), y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra (acepta a cualquier autenticado, invitados incluidos). Cualquiera puede pedir un token de invitado, así que cualquiera puede crear carritos y ventas de prueba: el gateway frena el abuso por IP (ver "Límite de pedidos"), pero no hay limpieza de carritos abandonados. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
+
+**Límite de pedidos en el gateway.** `RateLimitFilter` cuenta los pedidos `POST` por IP en una ventana fija y responde `429` con `Retry-After` y `{"message": ...}` al pasarse. Por defecto: ingreso (`/auth-service/auth/login` y `/client-service/api/clients/loginRequest`, comparten cuota) 10 por minuto; registro (`clients/create`) 5 por hora; token de invitado (`clients/guest`) 10 por minuto; compra (`sales/create`) 10 por minuto. Se ajusta en `rate-limit.*` de `api-gateway/src/main/resources/application.yaml`. Los contadores viven en la memoria de una sola instancia del gateway: con varias habría que pasarlos a Redis. La IP es la última entrada de `X-Forwarded-For`, que pone Caddy; por eso el puerto del gateway se publica solo en `127.0.0.1` (si estuviera abierto, cualquiera falsificaría el header). Es un freno por IP: no limita por usuario ni bloquea cuentas, y quien cambia de IP lo esquiva.
+
+**Secretos que se validan al arrancar.** `auth-service` y `client-service` (los dos que firman tokens) no arrancan si `PRIVATE_SEC_KEY` tiene menos de 32 caracteres, y `auth-service` tampoco si `ADMIN_PASSWORD` tiene menos de 12 y va a crear el admin (base vacía): el error dice por qué. Una contraseña corta que ya no se usa (el admin existe) no impide arrancar. `docker compose` tampoco arranca sin `DB_PASSWORD`.
 
 **Eureka y config-server con HTTP Basic.** El gateway y los servicios reenvían tokens de usuarios y administradores a lo que figure en Eureka: sin autenticación, cualquiera podía registrar una instancia falsa y recibirlos. Hoy los dos servidores piden usuario y contraseña en todas sus rutas (incluido el panel de Eureka), las contraseñas salen de variables de entorno sin valor por defecto y en Docker los puertos 8761 y 8888 se publican solo en `127.0.0.1`. El gateway no genera ruta hacia `config-server` (`include-expression`). La contraseña de Eureka viaja dentro de la URL `defaultZone`, así que solo admite letras, números y `. _ ~ -`: con otros caracteres `eureka-server` no arranca.
 
@@ -240,18 +244,18 @@ Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de
 
 Requisitos: Docker Desktop y, para cargar productos de ejemplo o desarrollar la tienda, Node.js 24.
 
-1. Crear un archivo `.env` en la raíz (está ignorado por Git):
+1. Copiar `.env.example` a `.env` en la raíz (está ignorado por Git) y completarlo:
 
 ```
-DB_PASSWORD=elegi_una_clave
-PRIVATE_SEC_KEY=<clave de firma de los tokens: openssl rand -base64 32>
+DB_PASSWORD=<openssl rand -hex 32>
+PRIVATE_SEC_KEY=<clave de firma de los tokens, mínimo 32 caracteres: openssl rand -hex 32>
 USER_SEC=BRUNO-NEGRO-AUTH
-ADMIN_PASSWORD=<contraseña del usuario admin>
+ADMIN_PASSWORD=<contraseña del usuario admin, mínimo 12 caracteres: openssl rand -hex 16>
 EUREKA_PASSWORD=<openssl rand -hex 32>
 CONFIG_SERVER_PASSWORD=<openssl rand -hex 32, otra distinta>
 ```
 
-`PRIVATE_SEC_KEY`, `USER_SEC`, `EUREKA_PASSWORD` y `CONFIG_SERVER_PASSWORD` son obligatorias: sin ellas `docker compose` no arranca. Los usuarios de Eureka y de `config-server` son `eureka` y `config`; se cambian con `EUREKA_USER` y `CONFIG_SERVER_USER` (opcionales). `EUREKA_USER` y `EUREKA_PASSWORD` van dentro de una URL: usar solo letras, números y `. _ ~ -`. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario `admin` con la base de `auth-service` vacía; si no se define, no se crea ningún usuario. Cambiarla después no tiene efecto. El panel de administración y `npm run seed` ingresan con ese usuario.
+`DB_PASSWORD`, `PRIVATE_SEC_KEY`, `USER_SEC`, `EUREKA_PASSWORD` y `CONFIG_SERVER_PASSWORD` son obligatorias: sin ellas `docker compose` no arranca. Los usuarios de Eureka y de `config-server` son `eureka` y `config`; se cambian con `EUREKA_USER` y `CONFIG_SERVER_USER` (opcionales). `EUREKA_USER` y `EUREKA_PASSWORD` van dentro de una URL: usar solo letras, números y `. _ ~ -`. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario administrador (`admin`, o el que se defina en `ADMIN_USER`) con la base de `auth-service` vacía; si no se define, no se crea ningún usuario. Cambiarla después no tiene efecto. El panel de administración y `npm run seed` ingresan con ese usuario.
 
 Las cookies de sesión llevan `Secure`. Chrome, Edge y Firefox las aceptan en `http://localhost`; para usar la tienda por HTTP plano en otro nombre o IP (o con Safari en local), agregar `COOKIE_SECURE=false`. Así el token viaja sin cifrar: con HTTPS no definirla.
 
@@ -293,7 +297,7 @@ cd api-gateway     && ./mvnw spring-boot:run   # usa el puerto 80
 
 Todos los procesos, incluido `eureka-server`, necesitan `EUREKA_PASSWORD` con el mismo valor; sin ella los clientes arrancan pero no logran registrarse. `config-server` y `client-service` necesitan además `CONFIG_SERVER_PASSWORD`. Sin Docker, 8761 y 8888 escuchan en todas las interfaces: solo los protege la contraseña.
 
-Para `auth-service` las tres variables tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
+Para `auth-service` las variables (`PRIVATE_SEC_KEY`, `USER_SEC` y `ADMIN_PASSWORD`) tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
 
 `client-service`, `product-service`, `cart-service` y `sale-service` también necesitan `PRIVATE_SEC_KEY` y `USER_SEC` en su entorno, con los mismos valores. `COOKIE_SECURE` (opcional, `true` por defecto) la leen `auth-service` y `client-service`.
 
@@ -310,6 +314,99 @@ cd product-service && ./mvnw test -Dtest="ProductServiceTest,CategoryServiceTest
 # Frontend: precios, filtros, validaciones y llamadas a la API
 cd frontend && npm test
 ```
+
+## Publicar en un servidor
+
+Pensado para una **demo pública**, no para vender: no hay cobro, y los carritos de invitado abandonados no se limpian. Con Docker, un VPS y un dominio propio.
+
+1. **Servidor.** Linux con Docker y el plugin de Compose. Se recomiendan 8 GB de RAM; con 4 GB queda justo y no se probó. Son 8 JVM, MySQL y Caddy, y el tope de heap de cada JVM (`-Xmx320m` en `JAVA_TOOL_OPTIONS` de `docker-compose.yml`, sin probar con carga) no es todo lo que ocupa: suman el metaspace, las pilas de hilos, los buffers directos y MySQL. Después del primer arranque mirar `docker stats` y `docker compose ps`: un servicio que se reinicia en bucle suele tener un secreto débil (ver `docker compose logs <servicio>`).
+2. **DNS.** Un registro `A` de `tudominio.com` hacia la IP del servidor, antes de levantar nada: Caddy pide el certificado al arrancar.
+3. **Firewall.** Abrir solo 22 (SSH), 80 y 443 (esta última en TCP y UDP: el UDP es HTTP/3). El gateway (`8085`), Eureka (`8761`) y `config-server` (`8888`) escuchan en `127.0.0.1`; el resto de los servicios no publican puertos. No abrir el `8085`: el límite de pedidos confía en que todo el tráfico pasa por Caddy.
+4. **Internet.** `config-server` lee `config-data/` de la rama `main` en GitHub: el servidor necesita salida a internet y esos archivos tienen que estar publicados, o `client-service` no arranca.
+5. **`.env`.** Copiar `.env.example` y generar cada valor (`openssl rand -hex 32`). Además de las obligatorias, para el servidor:
+
+   ```
+   SITE_ADDRESS=tudominio.com
+   HTTP_PORT=80
+   HTTPS_PORT=443
+   ```
+
+   Sin `HTTP_PORT=80` y `HTTPS_PORT=443`, Caddy no recibe el desafío del certificado ni el tráfico HTTPS (por defecto son `3000` y `3443`, para correr en local). `COOKIE_SECURE` no se toca: con HTTPS las cookies tienen que ser `Secure`.
+6. **Levantar.**
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+   Todos los servicios reinician solos (`unless-stopped`), así que el arranque desordenado de `eureka-server` y `config-server` se resuelve con reintentos. Tarda unos minutos; en ese rato el gateway puede responder `503`. Ver `docker compose ps` y `docker compose logs -f <servicio>`. Cuando el certificado está listo, `https://tudominio.com` abre la tienda.
+7. **Catálogo.** Con Node.js 24 en el servidor (o desde otra máquina contra el `8085`, por un túnel SSH), sembrar los productos de ejemplo por el gateway local:
+
+   ```bash
+   cd frontend
+   read -rs SEED_ADMIN_PASSWORD; export SEED_ADMIN_PASSWORD   # pegar la ADMIN_PASSWORD: no queda en el historial ni en `ps`
+   GATEWAY_URL=http://127.0.0.1:8085 npm run seed
+   unset SEED_ADMIN_PASSWORD
+   ```
+
+   El seed solo usa Node.js, no hace falta `npm install`. Si se definió `ADMIN_USER`, agregar `SEED_ADMIN_USER=<ADMIN_USER>`. Las fotos de ejemplo salen de la propia tienda (`frontend/public/productos`).
+8. **Respaldos.** Las ventas y los clientes están en MySQL, y las fotos que sube el admin en el volumen `product-images`. Guardar este script **fuera del repo** (por ejemplo `~/respaldos/backup.sh`, con `chmod +x`). Vuelca solo las cinco bases `BN_*` y las fotos, y borra lo que tenga más de 14 días:
+
+   ```bash
+   #!/usr/bin/env bash
+   set -euo pipefail
+
+   cd ~/Bruno-Negro                 # la carpeta del proyecto (donde está docker-compose.yml): ajustar
+   destino=~/respaldos              # fuera del repo
+   fecha=$(date +%F)
+   mkdir -p "$destino"
+
+   # Se escribe a un .tmp y se renombra al final: si algo falla no queda un respaldo a medias con nombre válido
+   docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --databases BN_auth BN_carritos BN_clientes BN_productos BN_ventas' \
+     | gzip > "$destino/bases-$fecha.sql.gz.tmp"
+   mv "$destino/bases-$fecha.sql.gz.tmp" "$destino/bases-$fecha.sql.gz"
+
+   # El nombre del volumen lleva el prefijo del proyecto de Compose (`docker volume ls` lo muestra)
+   docker run --rm -v bruno-negro_product-images:/datos -v "$destino":/destino alpine \
+     tar czf "/destino/fotos-$fecha.tgz.tmp" -C /datos .
+   mv "$destino/fotos-$fecha.tgz.tmp" "$destino/fotos-$fecha.tgz"
+
+   find "$destino" -type f \( -name 'bases-*' -o -name 'fotos-*' \) -mtime +14 -delete
+   ```
+
+   Y en `crontab -e` (todos los días a las 3:30; el usuario tiene que poder usar Docker; no usar `%` sin escapar en una línea de cron):
+
+   ```
+   30 3 * * * /bin/bash /home/usuario/respaldos/backup.sh >> /home/usuario/respaldos/backup.log 2>&1
+   ```
+
+   Un respaldo que vive solo en el servidor se pierde con el servidor: copiarlos a otro lado (`scp`, `rclone`, otro disco).
+
+   **Restaurar.** Con el mismo `DB_PASSWORD` en el `.env` (la contraseña de `root` vive en el volumen de MySQL, no en el respaldo):
+
+   ```bash
+   docker compose stop                    # que ningún servicio escriba mientras se restaura
+   docker compose up -d mysql             # esperar a que `docker compose ps` lo muestre healthy
+   gunzip -c ~/respaldos/bases-AAAA-MM-DD.sql.gz | docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"'
+   docker run --rm -v bruno-negro_product-images:/datos -v ~/respaldos:/origen alpine tar xzf /origen/fotos-AAAA-MM-DD.tgz -C /datos
+   docker compose up -d
+   ```
+
+   El volcado trae `CREATE DATABASE` y `DROP TABLE` por cada tabla: crea las bases que falten (servidor nuevo) y pisa las tablas de las que existen. No se usa `--all-databases` a propósito: restaurarlo pisaría también el esquema `mysql` y con él las credenciales de `root`. Probar una restauración en una máquina de prueba antes de necesitarla.
+9. **Actualizar.**
+
+   1. Hacer un respaldo antes (`~/respaldos/backup.sh`).
+   2. `git pull`
+   3. `docker compose build`
+   4. `docker compose up -d`
+
+   Las bases y el certificado viven en volúmenes y sobreviven. No usar `docker compose down -v`: borra la base, las fotos y el certificado. Para volver atrás: `git checkout <commit anterior>`, `docker compose build` y `docker compose up -d`. Ojo: con `ddl-auto: update` Hibernate agrega tablas y columnas pero no las deshace, así que un cambio de esquema no se revierte volviendo al código viejo; si hace falta, restaurar las bases desde el respaldo de antes de actualizar.
+10. **Qué mirar.** `docker stats` (memoria de cada JVM: un servicio que se reinicia en bucle suele tener un secreto débil o estar sin memoria), `docker compose logs --tail 100 <servicio>` y el panel de Eureka por túnel SSH (`ssh -L 8761:127.0.0.1:8761 usuario@servidor`).
+
+**Después de desplegar:** abrir `https://tudominio.com`, comprobar en las herramientas del navegador que las tres cookies (`bn_admin_token`, `bn_client_token`, `bn_guest_token`) salen `Secure` y `HttpOnly`, que la consola no muestra violaciones de la Content-Security-Policy ni en la tienda ni en `/admin`, y recorrer una compra de invitado hasta verla en `/admin/ventas`. `curl -I https://tudominio.com` muestra las cabeceras de seguridad de Caddy (`Content-Security-Policy`, `X-Content-Type-Options`, `Strict-Transport-Security`, etc.). Un escaneo de puertos desde afuera tiene que ver solo el 22, el 80 y el 443.
+
+**Límite de pedidos.** El gateway limita por IP el login, el registro, el token de invitado (y la creación de su carrito) y la compra. Las IPv6 cuentan por su prefijo `/64`. Los contadores están en memoria: se reinician cuando se reinicia el gateway. En Docker Desktop o en hosts con IPv6 puede pasar que el gateway vea la dirección de Caddy en vez de la del visitante, y entonces todos comparten una sola cuota. En la primera pasada de humo después de desplegar, revisar `docker compose logs api-gateway`: al superar un límite sale una línea `WARN` con el grupo y la IP (con el último número enmascarado si es IPv4) que se está usando como clave; tiene que ser la del visitante, no la de Caddy.
+
+`Strict-Transport-Security` está en una semana (`max-age=604800`) mientras sea demo: un valor largo no se puede deshacer si después hay que volver a HTTP. Subirlo en `frontend/Caddyfile` cuando el sitio esté estable.
 
 ## API
 
@@ -454,11 +551,12 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$JSON" -H "$MI
 - [x] Eureka y `config-server` con HTTP Basic, puertos solo locales en Docker y `config-server` fuera del gateway
 - [x] Pantalla "Mi cuenta": el cliente ve y edita su perfil, con su token (`find/{id}` y `update/{id}`); un token vencido o de otra cuenta cierra la sesión con aviso
 - [x] La tienda no guarda tokens: viajan en cookies `HttpOnly` que el gateway convierte en `Authorization`, con protección CSRF y logout
+- [x] Preparada para una demo pública: HTTPS automático con Caddy, cabeceras de seguridad, puerto del gateway solo en loopback, límite de pedidos por IP en el gateway y secretos validados al arrancar (guía en [Publicar en un servidor](#publicar-en-un-servidor))
 
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
-- [ ] Desplegar en un servidor, con HTTPS
-- [ ] Seguridad: límite de pedidos a `/api/clients/guest` y `sales/create`, limpieza de carritos de invitado abandonados, límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
+- [ ] Desplegar en un servidor, con HTTPS (la guía está; falta hacerlo y recorrer la tienda en el navegador)
+- [ ] Seguridad: límite por usuario o bloqueo de cuentas (hoy el límite es solo por IP), limpieza de carritos de invitado abandonados, renovar el token sin volver a ingresar
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar de integrar `config-server`: hoy solo lo usa `client-service`
 - [ ] Unificar el formato de error y el nombre de la base de ventas
