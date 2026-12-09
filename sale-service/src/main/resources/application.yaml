@@ -25,7 +25,7 @@ spring:
             connect-timeout: 2000
             read-timeout: 3000
 
-# Circuit Breaker y Retry de las llamadas a cart-service y client-service
+# Circuit Breaker y Retry de las llamadas a cart-service
 resilience4j:
   circuitbreaker:
     configs:
@@ -37,13 +37,10 @@ resilience4j:
         # Errores del usuario o de permisos: no son una caida, no abren el circuito
         ignore-exceptions:
           - com.brunonegro.sale_service.exception.CartNotFoundException
-          - com.brunonegro.sale_service.exception.ClientNotFoundException
           - feign.FeignException$Unauthorized
           - feign.FeignException$Forbidden
     instances:
       cart-service:
-        base-config: default
-      client-service:
         base-config: default
   retry:
     configs:
@@ -56,8 +53,6 @@ resilience4j:
           - feign.FeignException$ServiceUnavailable
     instances:
       cart-service:
-        base-config: default
-      client-service:
         base-config: default
 
 # Mismos valores que en auth-service: la clave que firma los tokens y el emisor. Sin default a propósito.

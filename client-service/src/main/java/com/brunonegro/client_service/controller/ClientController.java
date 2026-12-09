@@ -28,6 +28,9 @@ public class ClientController {
     @Autowired
     private ClientService clientService;
 
+    @Autowired
+    private JwtUtils jwtUtils;
+
     // false only to serve over plain HTTP on a host other than localhost
     @Value("${COOKIE_SECURE:true}")
     private boolean cookieSecure;
@@ -88,8 +91,17 @@ public class ClientController {
     @ResponseStatus(HttpStatus.OK)
     public LoginResponseDTO loginRequest(@Valid @RequestBody LoginDTO login, HttpServletResponse response){
         LoginResponseDTO result = clientService.loginAutentification(login);
-        setTokenCookie(response, result.getToken(), Duration.ofMillis(JwtUtils.DURACION_TOKEN_MS));
+        setTokenCookie(response, "bn_client_token", result.getToken(), Duration.ofMillis(JwtUtils.DURACION_TOKEN_MS));
         return result;
+    }
+
+    // A visitor without an account gets a guest token in its own cookie (7 days) so it can use the cart
+    @PostMapping("/guest")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void guest(HttpServletResponse response) {
+        setTokenCookie(response, "bn_guest_token", jwtUtils.guestTokenCreation(),
+                Duration.ofMillis(JwtUtils.DURACION_TOKEN_INVITADO_MS));
     }
 
     /////////////////////// Put ///////////////////////
@@ -120,13 +132,13 @@ public class ClientController {
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletResponse response) {
-        setTokenCookie(response, "", Duration.ZERO);
+        setTokenCookie(response, "bn_client_token", "", Duration.ZERO);
     }
 
 
-    // api-gateway turns this cookie into the Authorization header
-    private void setTokenCookie(HttpServletResponse response, String token, Duration maxAge) {
-        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("bn_client_token", token)
+    // api-gateway turns these cookies into the Authorization header
+    private void setTokenCookie(HttpServletResponse response, String name, String token, Duration maxAge) {
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(name, token)
                 .httpOnly(true)
                 .secure(cookieSecure)
                 .sameSite("Strict")

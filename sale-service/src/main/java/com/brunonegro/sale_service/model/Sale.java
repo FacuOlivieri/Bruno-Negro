@@ -22,8 +22,16 @@ public class Sale {
     private LocalDate saleDate;
 
     private Long idCart;
+    //Null si compro un invitado
     private Long IdClient;
     private double totalPrice;
+
+    //Foto del comprador al momento de la venta. Null en las ventas viejas, que no guardaban contacto
+    private String firstName;
+    private String surname;
+    private String email;
+    private String cellPhone;
+    private String address;
 
     //orphanRemoval = true -> al reemplazar la lista, las lineas viejas se borran de la BD
     @OneToMany(mappedBy = "sale", cascade = CascadeType.ALL, orphanRemoval = true)

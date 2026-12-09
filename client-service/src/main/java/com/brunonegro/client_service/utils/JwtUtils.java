@@ -22,6 +22,9 @@ public class JwtUtils {
     // Token lifetime: 30 minutes
     public static final long DURACION_TOKEN_MS = 30 * 60000;
 
+    // Guest token lifetime: 7 days, so the guest's cart survives between visits
+    public static final long DURACION_TOKEN_INVITADO_MS = 7 * 24 * 60 * 60 * 1000L;
+
     @Value("${security.jwt.user.generator}")
     private String userGenerator;
 
@@ -44,6 +47,24 @@ public class JwtUtils {
                 .withIssuer(this.userGenerator)
                 .withSubject(username)
                 .withClaim("authorities", authorities)
+                .withIssuedAt(ahora)
+                .withExpiresAt(expiracion)
+                .withJWTId(UUID.randomUUID().toString())
+                .withNotBefore(ahora)
+                .sign(algorithm);
+    }
+
+    // A guest has no account: the subject is "guest-{uuid}", so it never matches a "client-{id}" rule
+    public String guestTokenCreation() {
+
+        Algorithm algorithm = Algorithm.HMAC256(privateKey);
+        Date ahora = new Date();
+        Date expiracion = new Date(ahora.getTime() + DURACION_TOKEN_INVITADO_MS);
+
+        return JWT.create()
+                .withIssuer(this.userGenerator)
+                .withSubject("guest-" + UUID.randomUUID())
+                .withClaim("authorities", "ROLE_GUEST")
                 .withIssuedAt(ahora)
                 .withExpiresAt(expiracion)
                 .withJWTId(UUID.randomUUID().toString())

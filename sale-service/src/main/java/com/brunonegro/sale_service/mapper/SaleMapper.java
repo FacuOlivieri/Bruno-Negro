@@ -36,8 +36,8 @@ public class SaleMapper {
                 .build();
     }
 
-    //Arma la respuesta solo con lo persistido en sale-service, mas los datos del cliente
-    public static SaleDTO toDto(Sale sale, ClientForSaleResponseDTO clientData) {
+    //Arma la respuesta solo con lo persistido en sale-service. Las ventas viejas no tienen contacto: esos campos salen null
+    public static SaleDTO toDto(Sale sale) {
         List<SaleDetailDTO> details = new ArrayList<>();
         for (SaleDetail detail : sale.getDetails()) {
             details.add(toDetailDto(detail));
@@ -46,7 +46,13 @@ public class SaleMapper {
         return SaleDTO.builder()
                 .idSale(sale.getIdSale())
                 .saleDate(sale.getSaleDate())
-                .clientData(clientData)
+                .clientData(ClientForSaleResponseDTO.builder()
+                        .firstName(sale.getFirstName())
+                        .surname(sale.getSurname())
+                        .email(sale.getEmail())
+                        .cellPhone(sale.getCellPhone())
+                        .address(sale.getAddress())
+                        .build())
                 .idCart(sale.getIdCart())
                 .totalPrice(sale.getTotalPrice())
                 .details(details)

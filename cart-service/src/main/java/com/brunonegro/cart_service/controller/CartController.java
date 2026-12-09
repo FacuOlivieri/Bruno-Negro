@@ -7,6 +7,7 @@ import com.brunonegro.cart_service.service.CartService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,7 +19,7 @@ public class CartController {
     @Autowired
     private CartService cartService;
 
-    // A client can reach only its own cart (token subject is "client-{id}"); an admin can reach any
+    // A client can reach only its own cart (token subject is "client-{id}"), a guest only the one it created ("guest-{uuid}"); an admin can reach any
 
     ///////////////////////////////////      GET     ///////////////////////////////////
 
@@ -47,10 +48,11 @@ public class CartController {
     ///////////////////////////////////      POST       ///////////////////////////////////
 
     @PostMapping("/create")
-    @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #request.idUser")
+    // A guest may create a cart only without idUser: it can never open one for a client id
+    @PreAuthorize("hasRole('ADMIN') or authentication.name == 'client-' + #request.idUser or (hasRole('GUEST') and #request.idUser == null)")
     @ResponseStatus(HttpStatus.CREATED)
-    public CartDTO create(@RequestBody CartRequestDTO request) {
-        return cartService.create(request);
+    public CartDTO create(@RequestBody CartRequestDTO request, Authentication authentication) {
+        return cartService.create(request, authentication.getName());
     }
 
 

@@ -20,8 +20,8 @@ export default function Account({ mode }) {
 }
 
 function AccountForm({ registering }) {
-  const { signIn, notice } = useSession();
-  const { add } = useCart();
+  const { client: current, signIn, notice } = useSession();
+  const { cart, moveGuestCart } = useCart();
   const navigate = useNavigate();
   const { state } = useLocation();
   const [errors, setErrors] = useState({});
@@ -52,15 +52,11 @@ function AccountForm({ registering }) {
     try {
       const client = registering ? await api.register(data) : await api.login(data.email, data.password);
       signIn(client);
+      // Los productos del carrito de invitado pasan al de la cuenta antes de seguir.
       let notice;
-      if (state?.add) {
-        try {
-          await add(state.add.idProduct, state.add.quantity, client);
-          notice = 'Agregamos el producto a tu carrito.';
-        } catch {
-          notice = 'Ingresaste, pero no pudimos agregar el producto. Probá de nuevo.';
-        }
-      }
+      const { moved, failed } = await moveGuestCart(client);
+      if (failed) notice = 'Ingresaste, pero no pudimos pasar algunos productos de tu carrito. Quedan en el carrito de invitado.';
+      else if (moved) notice = 'Pasamos los productos de tu carrito a tu cuenta.';
       navigate(state?.from || '/', { replace: true, state: { notice } });
     } catch (error) {
       if (error.field) {
@@ -77,7 +73,7 @@ function AccountForm({ registering }) {
     <div className="page narrow">
       <h1>{title}</h1>
       {notice && <p className="warning" role="alert">{notice}</p>}
-      {state?.add && <p>Para armar tu carrito necesitás una cuenta. Después agregamos el producto.</p>}
+      {!current && cart?.productList.length > 0 && <p>Los productos de tu carrito pasan a tu cuenta al ingresar.</p>}
       {registering && <p className="warning">Es una demostración: usá datos inventados y una contraseña que no uses en otro lado.</p>}
       <form onSubmit={submit} noValidate>
         {names.map((name) => {

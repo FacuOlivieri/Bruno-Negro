@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router';
-import { useSession } from '../state/session';
+import { Link } from 'react-router';
 import { useCart } from '../state/cart';
 import { useCatalog } from '../state/catalog';
 import { isByMeter } from '../lib/catalog';
@@ -8,8 +7,6 @@ import { money } from '../lib/price';
 import { Loading, Message, ProductPhoto } from '../components/ui';
 
 export default function Cart() {
-  const { client } = useSession();
-  const { pathname } = useLocation();
   const { cart, status, busy, reload, add, setQuantity, remove, clear } = useCart();
   const { products } = useCatalog();
   const [error, setError] = useState(null);
@@ -26,7 +23,6 @@ export default function Cart() {
     }
   }
 
-  if (!client) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
   if (status === 'error') {
     return (
       <Message title="No pudimos cargar tu carrito" alert>

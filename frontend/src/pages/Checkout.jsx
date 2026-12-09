@@ -1,33 +1,49 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useLocation } from 'react-router';
+import { Link } from 'react-router';
 import { createSale } from '../api/carts';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 import { money } from '../lib/price';
+import { validateBuyer } from '../lib/validate';
 import { Loading, Message } from '../components/ui';
+import { FIELDS } from './Account';
+
+// Mismos largos máximos que el backend (BuyerDTO).
+const BUYER_FIELDS = { firstName: 100, surname: 100, email: 254, cellPhone: 30, address: 200 };
 
 export default function Checkout() {
   const { client } = useSession();
-  const { pathname } = useLocation();
   const { cart, status, busy, reload } = useCart();
   const [sale, setSale] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [errors, setErrors] = useState({});
   const inFlight = useRef(false);
 
   useEffect(() => { document.title = 'Confirmar pedido | Bruno Negro'; }, []);
 
-  async function confirm() {
+  async function confirm(event) {
+    event.preventDefault();
     if (inFlight.current) return;
+    const form = event.currentTarget;
+    const buyer = Object.fromEntries(new FormData(form));
+    Object.keys(buyer).forEach((k) => { buyer[k] = buyer[k].trim(); });
+    const found = validateBuyer(buyer);
+    setErrors(found);
+    setError('');
+    const first = Object.keys(BUYER_FIELDS).find((n) => found[n]);
+    if (first) {
+      form.elements[first].focus();
+      return;
+    }
     inFlight.current = true;
     setSending(true);
-    setError('');
     try {
-      setSale(await createSale(cart.idCart));
+      setSale(await createSale(cart.idCart, buyer));
       window.scrollTo(0, 0);
     } catch (failure) {
-      // 409: el backend explica el motivo (hay productos que ya no están disponibles).
-      setError(failure.status === 409 ? failure.message : 'No pudimos confirmar el pedido. Revisá tu carrito antes de volver a intentar.');
+      // 400: el backend dice qué dato está mal. 409: hay productos que ya no están disponibles.
+      setError(failure.status === 400 || failure.status === 409 ? failure.message : 'No pudimos confirmar el pedido. Revisá tu carrito antes de volver a intentar.');
     } finally {
       // El backend vacía el carrito al registrar la venta.
       await reload();
@@ -35,8 +51,6 @@ export default function Checkout() {
       setSending(false);
     }
   }
-
-  if (!client) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
 
   if (sale) {
     return (
@@ -70,14 +84,26 @@ export default function Checkout() {
   const hasUnavailable = cart.productList.some((line) => !line.available);
 
   return (
-    <div className="page narrow">
+    <form className="page narrow" onSubmit={confirm} noValidate>
       <h1>Confirmar pedido</h1>
       <h2>Tus datos</h2>
-      <dl className="facts">
-        <dt>Nombre</dt><dd>{client.firstName} {client.surname}</dd>
-        <dt>Teléfono</dt><dd>{client.cellPhone}</dd>
-        <dt>Dirección</dt><dd>{client.address}</dd>
-      </dl>
+      {Object.entries(BUYER_FIELDS).map(([name, maxLength]) => {
+        const { label, type = 'text', ...props } = FIELDS[name];
+        return (
+          <div className="field" key={name}>
+            <label htmlFor={name}>{label}</label>
+            <input
+              {...props} id={name} name={name} type={type} required maxLength={maxLength}
+              autoComplete={name === 'email' ? 'email' : props.autoComplete}
+              defaultValue={client?.[name] ?? ''}
+              aria-invalid={errors[name] ? 'true' : undefined}
+              aria-describedby={errors[name] ? `${name}-error` : undefined}
+              onChange={() => errors[name] && setErrors({ ...errors, [name]: undefined })}
+            />
+            {errors[name] && <p className="error" id={`${name}-error`}>{errors[name]}</p>}
+          </div>
+        );
+      })}
       <h2>Resumen</h2>
       <Summary lines={cart.productList} total={cart.total} />
       {hasUnavailable && (
@@ -88,11 +114,11 @@ export default function Checkout() {
       <p className="error" role="alert">{error}</p>
       <div className="totals">
         <Link to="/carrito">Volver al carrito</Link>
-        <button type="button" className="button" disabled={sending || busy || hasUnavailable} onClick={confirm}>
+        <button type="submit" className="button" disabled={sending || busy || hasUnavailable}>
           {sending ? 'Confirmando…' : 'Confirmar pedido de demostración'}
         </button>
       </div>
-    </div>
+    </form>
   );
 }
 

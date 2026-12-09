@@ -37,3 +37,28 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - La tienda muestra "Ya no está disponible", deja solo "Quitar", y desactiva "Continuar" y "Confirmar".
 
 **Para la próxima:** cuando desaparece un dato de otro servicio, degradar lo que se muestra y bloquear solo la acción irreversible (la compra). Cortar toda la lectura deja al usuario sin forma de arreglarlo.
+
+## Carrito para quien no tiene cuenta
+
+**Problema:** todo el carrito se apoyaba en el id de un cliente: las reglas comparaban el nombre del token con 'client-' + id, y crear un carrito exigía un cliente.
+
+**Solución:**
+- `client-service` emite un token de invitado (subject `guest-{uuid}`, rol `ROLE_GUEST`, 7 días) en su propia cookie `bn_guest_token`. Reutiliza el filtro JWT, la cookie y el gateway; no hay un tercer emisor de tokens.
+- `Cart` suma `guestId`: el dueño es `client-{idUser}` o el `guestId`. Un invitado solo crea carritos sin `idUser`, y su nombre (`guest-...`) nunca coincide con una regla de cliente.
+- El gateway usa la cookie del cliente y solo si no existe, la de invitado. Cerrar sesión borra la del cliente, no la del invitado.
+- Al ingresar, el front agrega una por una las líneas del carrito de invitado al del cliente. Las lee antes de iniciar sesión: después, el gateway manda el token del cliente y el carrito del invitado ya no le pertenece.
+
+**Para la próxima:** una identidad anónima también necesita dueño, vencimiento y limpieza. Los carritos de invitado abandonados quedan en la base.
+
+## Los datos del comprador viven en la venta
+
+**Problema:** `sale-service` sacaba el comprador de `cart.idUser` y le pedía sus datos a `client-service` en cada lectura. Eso ataba la compra a una cuenta (un invitado no tiene id) y una caída de `client-service` tumbaba hasta el listado de ventas del admin.
+
+**Solución:**
+- `sales/create` recibe un `BuyerDTO` (nombre, apellido, email, teléfono y dirección) validado con `@Valid` y la venta lo guarda como foto, igual que ya hacía con las líneas. `idClient` puede ser `null` (invitado).
+- Se borraron `IClientAPI`, `ClientValidator` y `ClientNotFoundException`: `sale-service` ya no llama a `client-service`. `SaleDTO.clientData` se arma con las columnas de la propia venta.
+- Las ventas viejas tienen esas columnas en `null` (Hibernate agrega las columnas sola). El mapper no falla: `clientData` sale con campos vacíos.
+- La tienda precarga el formulario con el perfil si hay sesión, y es editable: la dirección de envío puede ser otra.
+- Un 400 de validación necesita su propio handler: el `@ExceptionHandler(Exception.class)` de último recurso lo habría convertido en un 500.
+
+**Para la próxima:** cuando un dato forma parte de lo que se vendió, se copia en la venta; no se vuelve a pedir a otro servicio. Y apenas existe un `@Valid`, revisar que el `GlobalExceptionHandler` lo traduzca a 400.

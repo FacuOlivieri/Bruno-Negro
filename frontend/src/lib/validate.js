@@ -18,6 +18,17 @@ export function validateRegister(data) {
   return errors;
 }
 
+// Datos de contacto del checkout: los mismos que el registro, sin la contraseña.
+export function validateBuyer(data) {
+  const errors = {};
+  if (!data.firstName?.trim()) errors.firstName = 'Escribí tu nombre.';
+  if (!data.surname?.trim()) errors.surname = 'Escribí tu apellido.';
+  if (!EMAIL.test(data.email?.trim() || '')) errors.email = 'Escribí un email válido, por ejemplo nombre@correo.com.';
+  if (!/^\+?[\d\s()-]{6,20}$/.test(data.cellPhone?.trim() || '')) errors.cellPhone = 'Escribí un teléfono, solo números.';
+  if (!data.address?.trim()) errors.address = 'Escribí tu dirección.';
+  return errors;
+}
+
 // Acepta coma o punto decimal; devuelve NaN si no es un número.
 export const toNumber = (text) => (String(text).trim() === '' ? NaN : Number(String(text).trim().replace(',', '.')));
 
