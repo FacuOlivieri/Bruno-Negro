@@ -2,13 +2,18 @@ services:
   eureka-server:
     build: ./eureka-server
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"
+    environment:
+      EUREKA_USER: ${EUREKA_USER:-eureka}
+      EUREKA_PASSWORD: ${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}
   config-server:
     build: ./config-server
     ports:
-      - "8888:8888"
+      - "127.0.0.1:8888:8888"
     environment:
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:-config}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?Set CONFIG_SERVER_PASSWORD in .env (openssl rand -hex 32)}
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
     depends_on:
       eureka-server:
         condition: service_started
@@ -17,8 +22,10 @@ services:
     restart: on-failure
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_clientes?createDatabaseIfNotExist=true&serverTimezone=UTC
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       SPRING_CLOUD_CONFIG_URI: http://config-server:8888
+      CONFIG_SERVER_USER: ${CONFIG_SERVER_USER:-config}
+      CONFIG_SERVER_PASSWORD: ${CONFIG_SERVER_PASSWORD:?Set CONFIG_SERVER_PASSWORD in .env (openssl rand -hex 32)}
       DB_PASSWORD: ${DB_PASSWORD}
       PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
@@ -33,7 +40,7 @@ services:
     build: ./sale-service
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_ventas?createDatabaseIfNotExist=true&serverTimezone=UTC
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
       PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
@@ -46,7 +53,7 @@ services:
     build: ./product-service
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_productos?createDatabaseIfNotExist=true&serverTimezone=UTC
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
       UPLOAD_DIR: /app/uploads
       PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
@@ -62,7 +69,7 @@ services:
     build: ./cart-service
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_carritos?createDatabaseIfNotExist=true&serverTimezone=UTC
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
       PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
@@ -76,7 +83,7 @@ services:
     restart: on-failure
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_auth?createDatabaseIfNotExist=true&serverTimezone=UTC
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
       PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
       USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
@@ -91,10 +98,17 @@ services:
     ports:
       - "8085:80"
     environment:
-      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://${EUREKA_USER:-eureka}:${EUREKA_PASSWORD:?Set EUREKA_PASSWORD in .env (openssl rand -hex 32)}@eureka-server:8761/eureka
     depends_on:
       eureka-server:
-        condition: service_started  
+        condition: service_started
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      api-gateway:
+        condition: service_started
   mysql:
     image: mysql:8
     environment:

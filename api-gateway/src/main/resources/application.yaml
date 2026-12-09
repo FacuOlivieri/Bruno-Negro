@@ -10,6 +10,8 @@ spring:
             locator:
               enabled: true
               lower-case-service-id: true
+              # config-server se registra en Eureka pero no es parte de la API
+              include-expression: "!(serviceId matches '(?i)config-server')"
 
 server:
     port: 80
@@ -18,4 +20,4 @@ server:
 eureka:
   client:
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: http://${EUREKA_USER:eureka}:${EUREKA_PASSWORD}@localhost:8761/eureka

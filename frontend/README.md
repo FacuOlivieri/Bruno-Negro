@@ -4,8 +4,8 @@ Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingr
 
 ## Correrla
 
-1. Desde la raíz del repo, levantá el backend: `docker compose up --build -d`.
-2. En esta carpeta:
+1. Desde la raíz del repo, levantá todo: `docker compose up --build -d` (las variables del `.env` están en el [README de la raíz](../README.md#cómo-correrlo)). La tienda compilada queda en <http://localhost:3000>, servida por Caddy.
+2. Para desarrollar, en esta carpeta:
 
 ```bash
 npm install
