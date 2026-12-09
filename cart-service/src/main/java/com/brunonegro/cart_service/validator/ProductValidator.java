@@ -10,7 +10,6 @@ import io.github.resilience4j.retry.annotation.Retry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -39,10 +38,6 @@ public class ProductValidator {
     @CircuitBreaker(name="product-service")
     @Retry(name="product-service", fallbackMethod = "fallbackFindAllByIds")
     public Map<Long, ProductDTO> findAllByIds(List<Long> ids) {
-        //Carrito vacio: no hace falta molestar al product-service
-        if (ids.isEmpty()) {
-            return new HashMap<>();
-        }
         return productAPI.findAllByIds(ids).stream()
                 .collect(Collectors.toMap(ProductDTO::getIdProduct, Function.identity()));
     }

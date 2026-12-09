@@ -162,7 +162,8 @@ public class CartService implements ICartService {
         List<Long> ids = cart.getProductList().stream()
                 .map(ProductDetail::getIdProduct)
                 .toList();
-        Map<Long, ProductDTO> productsById = productValidator.findAllByIds(ids);
+        //Carrito vacio: se decide aca y no en el validator, para que no cuente en el Circuit Breaker ni falle con el circuito abierto
+        Map<Long, ProductDTO> productsById = ids.isEmpty() ? Map.of() : productValidator.findAllByIds(ids);
 
         List<ProductDetailDTO> recalculatedList = new ArrayList<>();
 
