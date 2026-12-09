@@ -62,3 +62,28 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Un 400 de validación necesita su propio handler: el `@ExceptionHandler(Exception.class)` de último recurso lo habría convertido en un 500.
 
 **Para la próxima:** cuando un dato forma parte de lo que se vendió, se copia en la venta; no se vuelve a pedir a otro servicio. Y apenas existe un `@Valid`, revisar que el `GlobalExceptionHandler` lo traduzca a 400.
+
+## Un solo login para dos tipos de usuario
+
+**Problema:** había dos formularios casi iguales: `/ingresar` (cliente, por email) y `/admin/ingresar` (admin, por usuario). Confundía ("te pide email") y el panel no tenía ningún enlace desde la tienda.
+
+**Solución:**
+- Un solo `/ingresar` con el campo "Email o usuario": con `@` va a `client-service` (`loginRequest`), sin `@` a `auth-service` (`/auth/login`). Una llamada, el backend de login no cambia y el error es el mismo en los dos casos.
+- Descartado: probar cliente y caer a admin (dos llamadas, y por el tiempo se nota si el usuario existe) y un endpoint nuevo (acopla `auth-service` con `client-service`).
+- El admin cae en `/admin` (o donde iba), que suma "Ventas". Para esa pantalla el gateway manda la cookie del admin solo a `GET /api/sales/find/**` y el front toma un 401 ahí como de la sesión del admin; así las dos sesiones conviven en el mismo navegador sin cerrarse entre sí.
+- `SaleService.findAll` devuelve lista vacía en vez de 404: una tienda sin ventas no es un error.
+
+**Para la próxima:** dos emisores de token no obligan a dos pantallas; el front puede decidir por la forma del dato. Y una ruta que cambia de dueño (cliente a admin) hay que cambiarla en tres lugares a la vez: gateway, regla de sesión del front y permiso del servicio.
+
+## Del local al servidor
+
+**Problema:** el proyecto andaba en `localhost`, pero en internet un login sin límite se puede adivinar a fuerza bruta, el gateway publicado en todas las interfaces se salta a Caddy y los secretos de ejemplo sirven de contraseña real.
+
+**Solución:**
+- El puerto del gateway queda en `127.0.0.1`. El límite de pedidos (`RateLimitFilter`) cuenta por IP y la saca de `X-Forwarded-For`, que solo es confiable si todo el tráfico pasa por Caddy; con el puerto abierto, cualquiera falsificaría el header.
+- El límite vive en el borde (gateway), en memoria y con ventana fija: sin Redis ni dependencias nuevas. El filtro corre antes del `RewritePath` del discovery locator para ver la ruta pública (`/auth-service/auth/login`), no la que recibe el servicio. Lo que no cubre: límite por usuario (con muchas IP se esquiva), bloqueo de cuentas y más de una instancia del gateway.
+- Los secretos débiles fallan al arrancar con un mensaje que dice por qué (`PRIVATE_SEC_KEY` de 32 o más en los dos servicios que firman, `ADMIN_PASSWORD` de 12 o más al crear el admin, `DB_PASSWORD` obligatoria en Compose). Una contraseña corta que ya no se usa no impide arrancar.
+- Caddy saca el certificado de HTTPS solo si recibe `SITE_ADDRESS`, y lo guarda en un volumen (si se pierde, Let's Encrypt limita cuántos se pueden pedir). Los puertos 80 y 443 salen de variables, así el local sigue en 3000.
+- Cabeceras de seguridad en Caddy: CSP con `default-src 'self'` (la tienda no carga nada de afuera), `nosniff`, `frame-ancestors 'none'` y HSTS de una semana: uno largo no se puede deshacer.
+
+**Para la próxima:** pensar cada puerto y cada variable como si estuvieran en internet desde el primer día, y que lo débil falle fuerte al arrancar. Un límite por IP solo sirve si se sabe de dónde sale la IP.

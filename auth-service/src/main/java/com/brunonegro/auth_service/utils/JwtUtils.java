@@ -6,6 +6,7 @@ import com.auth0.jwt.exceptions.JWTVerificationException;
 import com.auth0.jwt.interfaces.Claim;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import com.auth0.jwt.interfaces.JWTVerifier;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
@@ -22,11 +23,22 @@ public class JwtUtils {
     // Token lifetime: 30 minutes
     public static final long DURACION_TOKEN_MS = 30 * 60000;
 
+    private static final int MIN_KEY_LENGTH = 32;
+
     @Value("${security.jwt.user.generator}")
     private String userGenerator;
 
     @Value("${security.jwt.private.key}")
     private String privateKey;
+
+    // Two services sign tokens with this key and the app is reachable from the internet: a short key can be brute-forced
+    @PostConstruct
+    void validatePrivateKey() {
+        if (privateKey == null || privateKey.length() < MIN_KEY_LENGTH) {
+            throw new IllegalStateException("PRIVATE_SEC_KEY must be at least " + MIN_KEY_LENGTH
+                    + " characters, or the tokens it signs can be forged (generate one with: openssl rand -hex 32)");
+        }
+    }
 
     public String tokenCreation(Authentication authentication) {
 

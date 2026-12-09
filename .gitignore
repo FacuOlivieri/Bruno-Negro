@@ -8,3 +8,8 @@ PRODUCT.md
 DESIGN.md
 TODO.md
 PASOS.md
+.env.*
+!.env.example
+*.sql.gz
+*.tgz
+respaldos/

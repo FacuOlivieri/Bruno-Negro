@@ -19,13 +19,14 @@ export const expireClientCookie = () => request('/client-service/api/clients/log
 
 export async function request(path, { method = 'GET', body } = {}) {
   // El JWT viaja en una cookie HttpOnly que el gateway convierte en Authorization solo donde hace falta.
-  // Estas dos reglas dicen qué sesión se cierra ante un 401 o 403. Admin: escrituras de product-service.
-  // Cliente: su cuenta, su carrito y la compra.
-  const admin = method !== 'GET' && path.startsWith('/product-service');
-  const own = /^\/(client-service\/api\/clients\/(find|update)\/\d+$|cart-service\/|sale-service\/)/.test(path);
+  // Estas reglas dicen qué sesión se cierra ante un 401 o 403. Admin: escrituras de product-service y la
+  // lectura de ventas (el gateway le manda ahí solo la cookie del admin). Cliente: su cuenta, su carrito y la compra.
+  const salesRead = method === 'GET' && /^\/sale-service\/api\/sales\/find(\/|$)/.test(path);
+  const admin = salesRead || (method !== 'GET' && path.startsWith('/product-service'));
+  const own = !salesRead && /^\/(client-service\/api\/clients\/(find|update)\/\d+$|cart-service\/|sale-service\/)/.test(path);
   const signedIn = admin ? isAdminSignedIn() : own && Boolean(getClient());
   // Carrito y compra: sin cliente, quien llama es el invitado (cookie bn_guest_token).
-  const cartOrSale = /^\/(cart|sale)-service\//.test(path);
+  const cartOrSale = !salesRead && /^\/(cart|sale)-service\//.test(path);
   const guest = cartOrSale && !getClient();
   // X-Requested-With: sin él el gateway ignora la cookie (protección CSRF).
   // Con FormData el navegador arma solo el Content-Type (lleva el separador del multipart).

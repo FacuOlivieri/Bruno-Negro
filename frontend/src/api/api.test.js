@@ -5,6 +5,7 @@ import { adminSignIn, adminSignOut, getAdminNotice, isAdminSignedIn } from '../s
 import { addToCart, changeQuantity, findCart, getOrCreateCart } from './carts';
 import { clientSignIn, clientSignOut, getClient, getClientNotice } from '../state/session';
 import { fetchMe, login, register, updateMe } from './clients';
+import { listSales } from './sales';
 import { createCategory, createProduct, deleteCategory, deleteProduct, updateProduct, uploadImage } from './products';
 
 // Solo se reemplaza fetch (la red); el resto es código real.
@@ -264,6 +265,29 @@ describe('admin session', () => {
     fakeNetwork([401, {}]);
     await expect(login('a@b.com', 'x')).rejects.toMatchObject({ status: 401 });
     expect(isAdminSignedIn()).toBe(true);
+  });
+  test('a 401 reading sales signs out the admin and leaves the client signed in', async () => {
+    adminSignIn();
+    clientSignIn({ idClient: 1 });
+    const calls = fakeNetwork([401, {}], [204]);
+    await expect(listSales()).rejects.toMatchObject({ status: 401 });
+    expect(calls).toEqual(['GET /gw/sale-service/api/sales/find/all', logout]);
+    expect(isAdminSignedIn()).toBe(false);
+    expect(getAdminNotice()).toBe('Tu sesión venció, ingresá de nuevo.');
+    expect(getClient()).toEqual({ idClient: 1 });
+  });
+  test('a 403 reading sales says the user is not an administrator', async () => {
+    adminSignIn();
+    fakeNetwork([403, {}], [204]);
+    await expect(listSales()).rejects.toMatchObject({ status: 403 });
+    expect(getAdminNotice()).toBe('Ese usuario no tiene permiso de administrador.');
+  });
+  test('a 401 reading sales without an admin session does not sign out the client', async () => {
+    clientSignIn({ idClient: 1 });
+    const calls = fakeNetwork([401, {}]);
+    await expect(listSales()).rejects.toMatchObject({ status: 401 });
+    expect(calls).toHaveLength(1);
+    expect(getClient()).toEqual({ idClient: 1 });
   });
   test('signing in again removes the notice', () => {
     adminSignOut('Tu sesión venció, ingresá de nuevo.');
