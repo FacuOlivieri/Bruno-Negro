@@ -6,6 +6,7 @@ import lombok.*;
 @Builder
 public class ProductDTO {
 
+    private Long idProduct;
     private String code;
     private String productName;
     private String description;

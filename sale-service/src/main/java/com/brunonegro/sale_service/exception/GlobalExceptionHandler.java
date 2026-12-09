@@ -1,6 +1,7 @@
 package com.brunonegro.sale_service.exception;
 
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -29,6 +30,14 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
+    //////////////////////////////////////////   409   //////////////////////////////////////////
+
+    //El carrito tiene una linea de un producto que ya no existe: se corta antes de guardar la venta
+    @ExceptionHandler(UnavailableProductException.class)
+    public ResponseEntity<ErrorHandler> handleUnavailableProduct(UnavailableProductException exception, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
     //////////////////////////////////////////   400   //////////////////////////////////////////
 
     @ExceptionHandler(EmptyCartException.class)
@@ -48,6 +57,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
     public ResponseEntity<ErrorHandler> handleFeignAuth(FeignException exception, HttpServletRequest request) {
         return build(HttpStatus.valueOf(exception.status()), "Access denied");
+    }
+
+    //////////////////////////////////////////   503   //////////////////////////////////////////
+
+    //cart-service o client-service caido despues de los reintentos (lo lanza el fallback del validator)
+    @ExceptionHandler(ServiceUnavailableException.class)
+    public ResponseEntity<ErrorHandler> handleServiceUnavailable(ServiceUnavailableException exception, HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
+    }
+
+    //Circuito abierto: ni se llama al otro servicio, y el fallback no la atrapa porque no es una FeignException
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ErrorHandler> handleCircuitOpen(CallNotPermittedException exception, HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Downstream service is unavailable, try again later");
     }
 
     //////////////////////////////////////////   502 / 500   //////////////////////////////////////////

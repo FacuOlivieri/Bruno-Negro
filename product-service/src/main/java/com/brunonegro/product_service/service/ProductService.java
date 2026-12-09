@@ -13,7 +13,6 @@ import com.brunonegro.product_service.repository.ICategoryRepository;
 import com.brunonegro.product_service.repository.IProductRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,9 +20,6 @@ import java.util.List;
 
 @Service
 public class ProductService implements IProductService {
-
-    @Value("${server.port}")
-    private int serverPort;
 
     @Autowired
     private IProductRepository productRepository;
@@ -42,8 +38,14 @@ public class ProductService implements IProductService {
     @Override
     @Transactional(readOnly = true)
     public ProductDTO findById(int id) throws ProductNotFoundException {
-        System.out.println("este producto se consulto por el puerto: " + serverPort);
         return ProductMapper.toDto(findEntityOrThrow(id));
+    }
+
+    //Busca varios productos de una; los ids que no existen simplemente no vuelven
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductDTO> findAllByIds(List<Integer> ids) {
+        return ProductMapper.toDtoList(productRepository.findAllById(ids));
     }
 
     @Override

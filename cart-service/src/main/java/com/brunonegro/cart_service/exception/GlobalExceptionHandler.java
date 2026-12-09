@@ -1,6 +1,7 @@
 package com.brunonegro.cart_service.exception;
 
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -40,6 +41,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ServiceUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException e, HttpServletRequest request) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), request);
+    }
+
+    //Circuito abierto: ni se llama al otro servicio, y el fallback no la atrapa porque no es una FeignException
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ErrorResponse> handleCircuitOpen(CallNotPermittedException e, HttpServletRequest request) {
+        return build(HttpStatus.SERVICE_UNAVAILABLE, "Downstream service is unavailable, try again later", request);
     }
 
     ///////////////////////////////// 401 / 403 //////////////////////////////

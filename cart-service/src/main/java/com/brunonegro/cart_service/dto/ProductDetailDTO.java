@@ -19,5 +19,7 @@ public class ProductDetailDTO {
     private double unitPrice;
     private double subtotal;
 
+    //false si el producto ya no existe en el product-service: la linea sigue en el carrito pero no se cobra
+    private boolean available;
 
 }

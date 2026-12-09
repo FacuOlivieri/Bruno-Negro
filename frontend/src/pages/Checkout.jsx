@@ -25,8 +25,9 @@ export default function Checkout() {
     try {
       setSale(await createSale(cart.idCart));
       window.scrollTo(0, 0);
-    } catch {
-      setError('No pudimos confirmar el pedido. Revisá tu carrito antes de volver a intentar.');
+    } catch (failure) {
+      // 409: el backend explica el motivo (hay productos que ya no están disponibles).
+      setError(failure.status === 409 ? failure.message : 'No pudimos confirmar el pedido. Revisá tu carrito antes de volver a intentar.');
     } finally {
       // El backend vacía el carrito al registrar la venta.
       await reload();
@@ -66,6 +67,8 @@ export default function Checkout() {
     );
   }
 
+  const hasUnavailable = cart.productList.some((line) => !line.available);
+
   return (
     <div className="page narrow">
       <h1>Confirmar pedido</h1>
@@ -77,10 +80,15 @@ export default function Checkout() {
       </dl>
       <h2>Resumen</h2>
       <Summary lines={cart.productList} total={cart.total} />
+      {hasUnavailable && (
+        <p className="warning" role="alert">
+          Hay productos que ya no están disponibles. <Link to="/carrito">Volvé al carrito</Link> para quitarlos.
+        </p>
+      )}
       <p className="error" role="alert">{error}</p>
       <div className="totals">
         <Link to="/carrito">Volver al carrito</Link>
-        <button type="button" className="button" disabled={sending || busy} onClick={confirm}>
+        <button type="button" className="button" disabled={sending || busy || hasUnavailable} onClick={confirm}>
           {sending ? 'Confirmando…' : 'Confirmar pedido de demostración'}
         </button>
       </div>

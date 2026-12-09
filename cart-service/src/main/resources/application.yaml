@@ -16,6 +16,51 @@ spring:
         format_sql: true
         dialect: org.hibernate.dialect.MySQLDialect
 
+  # Timeouts cortos: un servicio colgado no deja el pedido esperando (milisegundos)
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connect-timeout: 2000
+            read-timeout: 3000
+
+# Circuit Breaker y Retry de las llamadas a product-service y client-service
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        # Errores del usuario o de permisos: no son una caida, no abren el circuito
+        ignore-exceptions:
+          - com.brunonegro.cart_service.exception.ProductNotFoundException
+          - com.brunonegro.cart_service.exception.ClientNotFoundException
+          - com.brunonegro.cart_service.exception.InvalidQuantityException
+          - feign.FeignException$Unauthorized
+          - feign.FeignException$Forbidden
+    instances:
+      product-service:
+        base-config: default
+      client-service:
+        base-config: default
+  retry:
+    configs:
+      default:
+        max-attempts: 3
+        wait-duration: 200ms
+        # Solo fallas de red (timeout, conexion rechazada) y 503. Un 4xx no se reintenta
+        retry-exceptions:
+          - feign.RetryableException
+          - feign.FeignException$ServiceUnavailable
+    instances:
+      product-service:
+        base-config: default
+      client-service:
+        base-config: default
+
 # Mismos valores que en auth-service: la clave que firma los tokens y el emisor. Sin default a propósito.
 security:
   jwt:
