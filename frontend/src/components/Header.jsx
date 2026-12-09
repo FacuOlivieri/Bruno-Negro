@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { expireClientCookie } from '../api/http';
+import { useAdmin } from '../state/admin';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 import CategoryMenu from './CategoryMenu';
@@ -7,6 +8,7 @@ import { Icon } from './ui';
 
 export default function Header() {
   const { client, signOut } = useSession();
+  const { signedIn: isAdmin } = useAdmin();
   const { lines } = useCart();
   const { pathname } = useLocation();
   const [params] = useSearchParams();
@@ -38,6 +40,8 @@ export default function Header() {
         </form>
       </search>
       <nav className="account" aria-label="Tu cuenta">
+        {/* El panel no tenía enlace desde la tienda: se ve solo con sesión de administrador */}
+        {isAdmin && <Link to="/admin">Administración</Link>}
         {client ? (
           <>
             <Link className="who" to="/mi-cuenta">Hola, {client.firstName}</Link>

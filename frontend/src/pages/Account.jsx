@@ -1,11 +1,17 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
+import { adminLogin } from '../api/admin';
 import * as api from '../api/clients';
 import { validateLogin, validateRegister } from '../lib/validate';
+import { adminSignIn, useAdmin } from '../state/admin';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 
+// Un solo mensaje para cualquier dato incorrecto: no dice si falló el email, el usuario o la contraseña.
+const BAD_LOGIN = 'Email, usuario o contraseña incorrectos.';
+
 export const FIELDS = {
+  identifier: { label: 'Email o usuario', autoComplete: 'username', autoCapitalize: 'none', spellCheck: false },
   firstName: { label: 'Nombre', autoComplete: 'given-name' },
   surname: { label: 'Apellido', autoComplete: 'family-name' },
   email: { label: 'Email', type: 'email', autoComplete: 'username', autoCapitalize: 'none', spellCheck: false },
@@ -20,7 +26,9 @@ export default function Account({ mode }) {
 }
 
 function AccountForm({ registering }) {
-  const { client: current, signIn, notice } = useSession();
+  const { client: current, signIn, notice: clientNotice } = useSession();
+  const { notice: adminNotice } = useAdmin();
+  const notice = clientNotice || adminNotice;
   const { cart, moveGuestCart } = useCart();
   const navigate = useNavigate();
   const { state } = useLocation();
@@ -31,7 +39,7 @@ function AccountForm({ registering }) {
   const title = registering ? 'Crear cuenta' : 'Ingresar';
   const names = registering
     ? ['firstName', 'surname', 'email', 'password', 'cellPhone', 'address']
-    : ['email', 'password'];
+    : ['identifier', 'password'];
 
   useEffect(() => { document.title = `${title} | Bruno Negro`; }, [title]);
 
@@ -50,20 +58,28 @@ function AccountForm({ registering }) {
     }
     setSending(true);
     try {
-      const client = registering ? await api.register(data) : await api.login(data.email, data.password);
+      // Con @ es un cliente; sin @ es el usuario del administrador, que va a auth-service.
+      if (!registering && !data.identifier.includes('@')) {
+        await adminLogin(data.identifier, data.password);
+        adminSignIn();
+        navigate(state?.from?.startsWith('/admin') ? state.from : '/admin', { replace: true });
+        return;
+      }
+      const client = registering ? await api.register(data) : await api.login(data.identifier, data.password);
       signIn(client);
       // Los productos del carrito de invitado pasan al de la cuenta antes de seguir.
       let notice;
       const { moved, failed } = await moveGuestCart(client);
       if (failed) notice = 'Ingresaste, pero no pudimos pasar algunos productos de tu carrito. Quedan en el carrito de invitado.';
       else if (moved) notice = 'Pasamos los productos de tu carrito a tu cuenta.';
-      navigate(state?.from || '/', { replace: true, state: { notice } });
+      // Un cliente no entra al panel: si venía de una ruta /admin, va al inicio.
+      navigate(state?.from && !state.from.startsWith('/admin') ? state.from : '/', { replace: true, state: { notice } });
     } catch (error) {
       if (error.field) {
         setErrors({ [error.field]: error.message });
         form.elements[error.field].focus();
       } else {
-        setFailure(error.message);
+        setFailure(!registering && error.status === 401 ? BAD_LOGIN : error.message);
       }
       setSending(false);
     }

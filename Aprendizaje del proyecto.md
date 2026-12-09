@@ -62,3 +62,15 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Un 400 de validación necesita su propio handler: el `@ExceptionHandler(Exception.class)` de último recurso lo habría convertido en un 500.
 
 **Para la próxima:** cuando un dato forma parte de lo que se vendió, se copia en la venta; no se vuelve a pedir a otro servicio. Y apenas existe un `@Valid`, revisar que el `GlobalExceptionHandler` lo traduzca a 400.
+
+## Un solo login para dos tipos de usuario
+
+**Problema:** había dos formularios casi iguales: `/ingresar` (cliente, por email) y `/admin/ingresar` (admin, por usuario). Confundía ("te pide email") y el panel no tenía ningún enlace desde la tienda.
+
+**Solución:**
+- Un solo `/ingresar` con el campo "Email o usuario": con `@` va a `client-service` (`loginRequest`), sin `@` a `auth-service` (`/auth/login`). Una llamada, el backend de login no cambia y el error es el mismo en los dos casos.
+- Descartado: probar cliente y caer a admin (dos llamadas, y por el tiempo se nota si el usuario existe) y un endpoint nuevo (acopla `auth-service` con `client-service`).
+- El admin cae en `/admin` (o donde iba), que suma "Ventas". Para esa pantalla el gateway manda la cookie del admin solo a `GET /api/sales/find/**` y el front toma un 401 ahí como de la sesión del admin; así las dos sesiones conviven en el mismo navegador sin cerrarse entre sí.
+- `SaleService.findAll` devuelve lista vacía en vez de 404: una tienda sin ventas no es un error.
+
+**Para la próxima:** dos emisores de token no obligan a dos pantallas; el front puede decidir por la forma del dato. Y una ruta que cambia de dueño (cliente a admin) hay que cambiarla en tres lugares a la vez: gateway, regla de sesión del front y permiso del servicio.

@@ -1,6 +1,6 @@
 # Tienda Bruno Negro (React + Vite)
 
-Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La tienda no guarda tokens: el login los deja en cookies `HttpOnly` y el API Gateway los usa solo en las escrituras del panel, en `/mi-cuenta`, en el carrito y en la compra (que solo aceptan al dueño); el catálogo es público. En `localStorage` quedan los datos del cliente, sin token, el id del carrito de invitado (`bn.carrito`), y una marca de que el admin ingresó. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
+Tienda de **demostración**: no toma pedidos reales. El ingreso es uno solo (`/ingresar`): con un email entra un cliente y con un usuario (sin `@`) entra el administrador (usuario `admin` de `auth-service`) y cae en el panel `/admin`. Las contraseñas de los clientes se guardan con BCrypt. La tienda no guarda tokens: el login los deja en cookies `HttpOnly` y el API Gateway los usa solo en las escrituras del panel, en la lectura de ventas (solo la cookie del admin), en `/mi-cuenta`, en el carrito y en la compra (que solo aceptan al dueño); el catálogo es público. En `localStorage` quedan los datos del cliente, sin token, el id del carrito de invitado (`bn.carrito`), y una marca de que el admin ingresó. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
 
 ## Correrla
 
@@ -39,6 +39,9 @@ Orden sugerido para leer el código: `main.jsx` → `App.jsx` → `pages/Catalog
 
 ## Reglas que dependen del backend
 
+- Rutas del admin (piden sesión de administrador; sin ella van a `/ingresar` y vuelven): `/admin` (productos), `/admin/categorias` y `/admin/ventas` (listado de ventas con el contacto del comprador y sus líneas). `/admin/ingresar` redirige a `/ingresar`.
+- `GET /sale-service/api/sales/find/*` pertenece a la sesión del **admin**: un 401 o 403 ahí cierra su sesión y no la del cliente (el resto de `sale-service` sigue siendo del cliente). Ver `src/api/http.js`.
+- `LocalDate` llega como `yyyy-MM-dd`: `src/lib/date.js` lo parte a mano, porque `new Date('2026-01-05')` es UTC y en Argentina muestra el día anterior.
 - Un producto cuyo nombre incluye `(por metro)` pide la cantidad en metros.
 - El precio del catálogo repite el cálculo de `PricesHelper`; si cambia allá, cambia `src/lib/price.js`.
 - Un carrito con `idCart: 0` es una falla del circuit breaker.

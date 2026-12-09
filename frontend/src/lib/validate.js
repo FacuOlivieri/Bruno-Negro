@@ -1,15 +1,21 @@
 // El backend también valida (400); esto avisa antes de enviar y señala el campo.
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateLogin({ email = '', password = '' }) {
+const EMAIL_ERROR = 'Escribí un email válido, por ejemplo nombre@correo.com.';
+
+// El ingreso es único: con @ es el email de un cliente (se valida como tal), sin @ es el usuario del administrador.
+export function validateLogin({ identifier = '', password = '' }) {
   const errors = {};
-  if (!EMAIL.test(email.trim())) errors.email = 'Escribí un email válido, por ejemplo nombre@correo.com.';
+  const id = identifier.trim();
+  if (!id) errors.identifier = 'Escribí tu email o usuario.';
+  else if (id.includes('@') && !EMAIL.test(id)) errors.identifier = EMAIL_ERROR;
   if (!password) errors.password = 'Escribí tu contraseña.';
   return errors;
 }
 
 export function validateRegister(data) {
-  const errors = validateLogin(data);
+  const errors = {};
+  if (!EMAIL.test((data.email || '').trim())) errors.email = EMAIL_ERROR;
   if ((data.password || '').length < 8) errors.password = 'Usá al menos 8 caracteres.';
   if (!data.firstName?.trim()) errors.firstName = 'Escribí tu nombre.';
   if (!data.surname?.trim()) errors.surname = 'Escribí tu apellido.';
@@ -23,7 +29,7 @@ export function validateBuyer(data) {
   const errors = {};
   if (!data.firstName?.trim()) errors.firstName = 'Escribí tu nombre.';
   if (!data.surname?.trim()) errors.surname = 'Escribí tu apellido.';
-  if (!EMAIL.test(data.email?.trim() || '')) errors.email = 'Escribí un email válido, por ejemplo nombre@correo.com.';
+  if (!EMAIL.test(data.email?.trim() || '')) errors.email = EMAIL_ERROR;
   if (!/^\+?[\d\s()-]{6,20}$/.test(data.cellPhone?.trim() || '')) errors.cellPhone = 'Escribí un teléfono, solo números.';
   if (!data.address?.trim()) errors.address = 'Escribí tu dirección.';
   return errors;

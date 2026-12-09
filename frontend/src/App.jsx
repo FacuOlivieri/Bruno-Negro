@@ -1,11 +1,11 @@
 import { useEffect } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import Header from './components/Header';
 import AdminHeader from './components/AdminHeader';
 import RequireAdmin from './components/RequireAdmin';
-import AdminLogin from './pages/admin/Login';
 import AdminProducts from './pages/admin/Products';
 import AdminCategories from './pages/admin/Categories';
+import AdminSales from './pages/admin/Sales';
 import ProductForm from './pages/admin/ProductForm';
 import { Message } from './components/ui';
 import Catalog from './pages/Catalog';
@@ -24,7 +24,7 @@ export default function App() {
   return (
     <>
       <a className="skip" href="#contenido">Saltar al contenido</a>
-      {admin ? pathname !== '/admin/ingresar' && <AdminHeader /> : <Header />}
+      {admin ? <AdminHeader /> : <Header />}
       <p className="demo">
         {admin ? (
           <><strong>Panel de administración de demostración.</strong> Los cambios se guardan en la base de datos de
@@ -37,12 +37,14 @@ export default function App() {
       <main id="contenido">
         {!admin && <p className="notice" role="status">{state?.notice}</p>}
         <Routes>
-          <Route path="/admin/ingresar" element={<AdminLogin />} />
+          {/* El ingreso es uno solo (/ingresar); esto cubre los favoritos viejos */}
+          <Route path="/admin/ingresar" element={<Navigate to="/ingresar" replace />} />
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminProducts />} />
             <Route path="/admin/productos/nuevo" element={<ProductForm />} />
             <Route path="/admin/productos/:id" element={<ProductForm />} />
             <Route path="/admin/categorias" element={<AdminCategories />} />
+            <Route path="/admin/ventas" element={<AdminSales />} />
           </Route>
           <Route path="/" element={<Catalog />} />
           <Route path="/producto/:id" element={<Product />} />

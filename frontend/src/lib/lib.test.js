@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { finalPrice, money, round2 } from './price';
 import { categoryColor, isByMeter, queryProducts, titleCase } from './catalog';
-import { toNumber, validateCategory, validateImageFile, validateProduct, validateRegister } from './validate';
+import { toNumber, validateCategory, validateImageFile, validateLogin, validateProduct, validateRegister } from './validate';
 
 const product = (over) => ({
   idProduct: 1, code: 'A-1', productName: 'Térmica', brand: 'Sica', unitPrice: 100,
@@ -66,6 +66,19 @@ describe('catalog helpers', () => {
   test('gives each category a stable color', () => {
     expect(categoryColor(1)).toBe(categoryColor(6));
     expect(categoryColor(1)).not.toBe(categoryColor(2));
+  });
+});
+
+describe('validateLogin', () => {
+  test('accepts a username without @ and a client email', () => {
+    expect(validateLogin({ identifier: 'admin', password: 'x' })).toEqual({});
+    expect(validateLogin({ identifier: ' ana@mail.com ', password: 'x' })).toEqual({});
+  });
+  test('requires the identifier and the password', () => {
+    expect(Object.keys(validateLogin({ identifier: ' ', password: '' })).sort()).toEqual(['identifier', 'password']);
+  });
+  test('validates it as an email only when it has an @', () => {
+    expect(validateLogin({ identifier: 'ana@', password: 'x' }).identifier).toMatch(/email válido/);
   });
 });
 
