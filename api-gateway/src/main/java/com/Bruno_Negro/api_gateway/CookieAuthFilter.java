@@ -41,6 +41,7 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
             .of("/api/clients/find/{id:[0-9]+}", "/api/clients/update/{id:[0-9]+}")
             .map(PathPatternParser.defaultInstance::parse)
             .toList();
+    private static final PathPattern SALES_READ = PathPatternParser.defaultInstance.parse("/api/sales/find/**");
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -65,6 +66,7 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
 
     // The service comes from the matched route, not from parsing the incoming path
     // Cart and sale: the client cookie wins; the guest one is used only if there is no client cookie
+    // Reading sales is the admin panel: only the admin cookie, so it never mixes with the purchase flow
     private List<String> cookiesFor(ServerWebExchange exchange) {
         Route route = exchange.getRequiredAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
         String service = String.valueOf(route.getUri().getHost()).toLowerCase(Locale.ROOT);
@@ -73,9 +75,14 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
         return switch (service) {
             case "product-service" -> WRITES.contains(exchange.getRequest().getMethod()) ? List.of(ADMIN_COOKIE) : List.of();
             case "client-service" -> OWN_ACCOUNT.stream().anyMatch(p -> p.matches(path)) ? List.of(CLIENT_COOKIE) : List.of();
-            case "cart-service", "sale-service" -> List.of(CLIENT_COOKIE, GUEST_COOKIE);
+            case "sale-service" -> isSalesRead(exchange, path) ? List.of(ADMIN_COOKIE) : List.of(CLIENT_COOKIE, GUEST_COOKIE);
+            case "cart-service" -> List.of(CLIENT_COOKIE, GUEST_COOKIE);
             default -> List.of();
         };
+    }
+
+    private boolean isSalesRead(ServerWebExchange exchange, PathContainer path) {
+        return HttpMethod.GET.equals(exchange.getRequest().getMethod()) && SALES_READ.matches(path);
     }
 
     // After the route's RewritePath (order 1): the path seen here is the one the service receives

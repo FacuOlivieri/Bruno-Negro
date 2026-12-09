@@ -55,15 +55,10 @@ public class SaleService implements ISaleService {
     @Override
     @Transactional(readOnly = true)
     public List<SaleDTO> findAll() {
-        List<Sale> sales = saleRepository.findAll();
-
-        if (sales.isEmpty()) {
-            throw new SaleNotFoundException("No se encuentran ventas registradas");
-        }
-
+        //Una tienda sin ventas no es un error: lista vacia, para que el panel muestre su estado vacio
         List<SaleDTO> salesDTOS = new ArrayList<>();
 
-        for (Sale sale : sales) {
+        for (Sale sale : saleRepository.findAll()) {
             salesDTOS.add(SaleMapper.toDto(sale));
         }
 
