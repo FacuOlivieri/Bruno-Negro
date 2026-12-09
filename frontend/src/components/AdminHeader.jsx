@@ -1,4 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router';
+import { expireAdminCookie } from '../api/http';
 import { adminSignOut } from '../state/admin';
 
 export default function AdminHeader() {
@@ -13,7 +14,7 @@ export default function AdminHeader() {
       </nav>
       <span className="admin-exit">
         <Link to="/">Ver la tienda</Link>
-        <button type="button" className="link" onClick={() => { adminSignOut(); navigate('/admin/ingresar'); }}>Salir</button>
+        <button type="button" className="link" onClick={() => { adminSignOut(); expireAdminCookie(); navigate('/admin/ingresar'); }}>Salir</button>
       </span>
     </header>
   );

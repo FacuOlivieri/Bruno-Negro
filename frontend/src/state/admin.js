@@ -1,36 +1,38 @@
 import { useSyncExternalStore } from 'react';
 
-// Token del administrador (JWT de auth-service). Va aparte de la sesión de clientes (state/session.jsx).
-// Es un store chico y no un Provider porque api/http.js tiene que leerlo fuera de React.
-const KEY = 'bn.admin.token';
+// Marca de que el administrador ingresó; su JWT va en una cookie HttpOnly. Aparte de la sesión de clientes
+// (state/session.jsx). Es un store chico y no un Provider porque api/http.js lo consulta fuera de React.
+const KEY = 'bn.admin';
 const listeners = new Set();
 
 function read() {
   try {
-    return localStorage.getItem(KEY);
+    // La clave anterior guardaba el token: se borra.
+    localStorage.removeItem('bn.admin.token');
+    return localStorage.getItem(KEY) === '1';
   } catch {
-    return null;
+    return false;
   }
 }
 
 // notice: por qué se perdió la sesión (la muestra la pantalla de ingreso).
-let state = { token: read(), notice: '' };
+let state = { signedIn: read(), notice: '' };
 
-function change(token, notice = '') {
-  state = { token, notice };
+function change(signedIn, notice = '') {
+  state = { signedIn, notice };
   try {
-    if (token) localStorage.setItem(KEY, token);
+    if (signedIn) localStorage.setItem(KEY, '1');
     else localStorage.removeItem(KEY);
   } catch {
-    // Sin almacenamiento (modo privado): el token dura hasta recargar la página.
+    // Sin almacenamiento (modo privado): la marca dura hasta recargar la página.
   }
   listeners.forEach((listener) => listener());
 }
 
-export const getAdminToken = () => state.token;
+export const isAdminSignedIn = () => state.signedIn;
 export const getAdminNotice = () => state.notice;
-export const adminSignIn = (token) => change(token);
-export const adminSignOut = (notice) => change(null, notice);
+export const adminSignIn = () => change(true);
+export const adminSignOut = (notice) => change(false, notice);
 
 const subscribe = (listener) => {
   listeners.add(listener);

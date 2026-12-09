@@ -25,7 +25,7 @@ public class SecurityConfig {
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
-                // Safe to disable: auth is a Bearer token in a header, there are no session cookies
+                // Safe to disable: this service only reads the Bearer header. The CSRF check for the cookie is in api-gateway
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // The filter only identifies the caller; every rule lives in @PreAuthorize on the controller methods.

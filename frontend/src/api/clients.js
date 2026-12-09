@@ -2,12 +2,11 @@ import { request } from './http';
 
 const BASE = '/client-service/api/clients';
 
-// El backend responde 401 si los datos no coinciden. Si coinciden devuelve { client, token };
-// el token queda guardado junto al cliente en la sesión; api/http.js lo manda solo en la cuenta, el
-// carrito y la compra (el catálogo es público y un token vencido lo rompería).
+// El backend responde 401 si los datos no coinciden. Si coinciden deja el token en una cookie HttpOnly
+// y devuelve { client, token }: el front guarda solo el cliente.
 export async function login(email, password) {
-  const { client, token } = await request(`${BASE}/loginRequest`, { method: 'POST', body: { email, password } });
-  return { ...client, token };
+  const { client } = await request(`${BASE}/loginRequest`, { method: 'POST', body: { email, password } });
+  return client;
 }
 
 // 409: el email ya existe; se marca el campo para que el formulario lo señale.
@@ -18,7 +17,7 @@ function markEmail(error) {
 
 export async function register(client) {
   await request(`${BASE}/create`, { method: 'POST', body: client }).catch(markEmail);
-  // El alta no devuelve token: se ingresa con los mismos datos para obtenerlo.
+  // El alta no crea sesión: se ingresa con los mismos datos para obtener la cookie.
   return login(client.email, client.password);
 }
 

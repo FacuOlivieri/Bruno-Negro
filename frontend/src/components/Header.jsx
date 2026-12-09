@@ -1,4 +1,5 @@
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
+import { expireClientCookie } from '../api/http';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 import CategoryMenu from './CategoryMenu';
@@ -40,7 +41,7 @@ export default function Header() {
         {client ? (
           <>
             <Link className="who" to="/mi-cuenta">Hola, {client.firstName}</Link>
-            <button type="button" className="link" onClick={signOut}>Salir</button>
+            <button type="button" className="link" onClick={() => { signOut(); expireClientCookie(); }}>Salir</button>
           </>
         ) : (
           <Link to="/ingresar" state={{ from: pathname }}>Ingresar</Link>

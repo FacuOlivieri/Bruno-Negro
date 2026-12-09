@@ -20,7 +20,7 @@ import java.util.stream.Collectors;
 public class JwtUtils {
 
     // Token lifetime: 30 minutes
-    private static final long DURACION_TOKEN_MS = 30 * 60000;
+    public static final long DURACION_TOKEN_MS = 30 * 60000;
 
     @Value("${security.jwt.user.generator}")
     private String userGenerator;

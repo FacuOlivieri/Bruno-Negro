@@ -6,7 +6,7 @@ export const getProducts = () => request(`${BASE}/products/find/all`);
 export const getProduct = (id) => request(`${BASE}/products/find/${encodeURIComponent(id)}`);
 export const getCategories = () => request(`${BASE}/categories/find/all`);
 
-// Administración: http.js agrega el token del admin a estas escrituras.
+// Administración: el gateway autoriza estas escrituras con la cookie del admin.
 const send = (path, method, body) => request(`${BASE}${path}`, { method, body });
 
 export const createProduct = (product) => send('/products/create', 'POST', product);

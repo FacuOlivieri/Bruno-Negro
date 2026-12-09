@@ -1,16 +1,16 @@
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
-// Cliente en sesión, con el JWT de client-service dentro (client.token). Es un store y no solo
-// estado de React porque api/http.js tiene que leer el token fuera de React.
-const KEY = 'bn.cliente';
+// Datos del cliente en sesión, sin el token: el JWT va en una cookie HttpOnly que JavaScript no lee.
+// Es un store y no solo estado de React porque api/http.js lo consulta fuera de React.
+const KEY = 'bn.sesion';
 const SessionContext = createContext(null);
 const listeners = new Set();
 
 function readClient() {
   try {
-    const saved = JSON.parse(localStorage.getItem(KEY));
-    // Una sesión guardada antes de que existiera el token ya no sirve: el carrito y la compra lo exigen.
-    return saved?.token ? saved : null;
+    // La clave anterior guardaba el token y esa sesión no tiene cookie: se borra.
+    localStorage.removeItem('bn.cliente');
+    return JSON.parse(localStorage.getItem(KEY));
   } catch {
     return null;
   }
@@ -36,7 +36,7 @@ const subscribe = (listener) => {
 };
 const signOut = () => change(null);
 
-export const getClientToken = () => state.client?.token;
+export const getClient = () => state.client;
 export const getClientNotice = () => state.notice;
 export const clientSignIn = (client) => change(client);
 export const clientSignOut = (notice) => change(null, notice);
