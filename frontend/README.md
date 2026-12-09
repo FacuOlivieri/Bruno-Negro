@@ -1,6 +1,6 @@
 # Tienda Bruno Negro (React + Vite)
 
-Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. El cliente usa su token en `/mi-cuenta` para ver y editar su perfil, y en el carrito y la compra, que solo aceptan al dueño; el catálogo es público y no lo manda. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
+Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La tienda no guarda tokens: el login los deja en cookies `HttpOnly` y el API Gateway los usa solo en las escrituras del panel, en `/mi-cuenta`, en el carrito y en la compra (que solo aceptan al dueño); el catálogo es público. En `localStorage` quedan los datos del cliente, sin token, y una marca de que el admin ingresó. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
 
 ## Correrla
 
@@ -15,6 +15,8 @@ npm run dev       # http://localhost:5173
 
 El navegador llama a `/gw/...` y Vite lo reenvía al API Gateway en `http://localhost:8085`. Para otro puerto (PowerShell): `$env:GATEWAY_URL = 'http://localhost:8081'; npm run dev`.
 
+Las cookies de sesión llevan `Secure`: funcionan en `http://localhost` con Chrome, Edge y Firefox. Para entrar por HTTP desde otro nombre o IP (o con Safari), el backend necesita `COOKIE_SECURE=false`.
+
 ## Otros comandos
 
 | Comando | Qué hace |
@@ -27,7 +29,7 @@ El navegador llama a `/gw/...` y Vite lo reenvía al API Gateway en `http://loca
 
 | Carpeta | Contenido |
 |---|---|
-| `src/api/` | Un archivo por servicio; `http.js` normaliza los errores |
+| `src/api/` | Un archivo por servicio; `http.js` normaliza los errores, agrega el header `X-Requested-With` que exige el gateway y vence las cookies al cerrar sesión |
 | `src/lib/` | Lógica sin React: precios, catálogo, validaciones |
 | `src/state/` | Datos compartidos: sesión, catálogo, carrito (React Context) |
 | `src/components/` | Cabecera, menú de categorías, piezas reutilizables |

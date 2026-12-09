@@ -35,7 +35,8 @@ export default function Login() {
     }
     setSending(true);
     try {
-      adminSignIn(await adminLogin(data.username, data.password));
+      await adminLogin(data.username, data.password);
+      adminSignIn();
       navigate(state?.from || '/admin', { replace: true });
     } catch (error) {
       setFailure(error.message);

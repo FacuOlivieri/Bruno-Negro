@@ -197,12 +197,14 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 - `client-service`: `POST /api/clients/loginRequest` valida el email y la contraseña del cliente (guardada con BCrypt) y devuelve `{ client, token }`. Ese token tiene el rol `ROLE_USER` y el subject `client-{id}`. Las contraseñas guardadas antes en texto plano se pasan a BCrypt solas en el primer ingreso.
 - `client-service`, `product-service`, `cart-service` y `sale-service` verifican el token con `JwtTokenValidator`, un filtro stateless que va antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. El filtro solo identifica a quien llama: la cadena deja pasar todo y **cada regla de acceso está en un `@PreAuthorize` en el método del controller**. `ControllerSecurityTest` (en `client`, `product` y `sale`) falla si algún método queda sin anotación.
 - `cart-service` y `sale-service` reenvían el header `Authorization` en sus llamadas Feign (`FeignAuthInterceptor`).
+- **La tienda no guarda tokens.** Los dos logins, además de devolver el JWT en el body (para curl, `npm run seed` y otros clientes), lo dejan en una cookie `HttpOnly`, `SameSite=Strict`, `Secure`, que dura lo mismo que el token: `bn_admin_token` y `bn_client_token`. Un filtro de `api-gateway` (`CookieAuthFilter`) la convierte en `Authorization: Bearer` solo donde hace falta: la del admin en las escrituras de `product-service`; la del cliente en `find/{id}`, `update/{id}`, `cart-service` y `sale-service`. Si el pedido ya trae `Authorization`, gana ese header.
+- **CSRF.** El gateway usa la cookie solo si el pedido trae el header `X-Requested-With`: otro origen no puede agregarlo sin un preflight CORS, y no hay CORS configurado. Quien agregue CORS tiene que revisar esta protección. Como el navegador no puede borrar una cookie `HttpOnly`, cada sesión se cierra con su `DELETE .../logout`, que la vence (el token sigue siendo válido hasta que expira).
 
 Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito, y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
 
 **Eureka y config-server con HTTP Basic.** El gateway y los servicios reenvían tokens de usuarios y administradores a lo que figure en Eureka: sin autenticación, cualquiera podía registrar una instancia falsa y recibirlos. Hoy los dos servidores piden usuario y contraseña en todas sus rutas (incluido el panel de Eureka), las contraseñas salen de variables de entorno sin valor por defecto y en Docker los puertos 8761 y 8888 se publican solo en `127.0.0.1`. El gateway no genera ruta hacia `config-server` (`include-expression`). La contraseña de Eureka viaja dentro de la URL `defaultZone`, así que solo admite letras, números y `. _ ~ -`: con otros caracteres `eureka-server` no arranca.
 
-Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de la tienda (`Client`). Un token vencido o alterado devuelve 401 incluso en las rutas públicas, porque el filtro lo rechaza antes.
+Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de la tienda (`Client`). Un token vencido o alterado en el header `Authorization` devuelve 401 incluso en las rutas públicas, porque el filtro lo rechaza antes; por eso el gateway no convierte la cookie en esas rutas.
 
 ## Cómo correrlo
 
@@ -222,6 +224,8 @@ CONFIG_SERVER_PASSWORD=<openssl rand -hex 32, otra distinta>
 ```
 
 `PRIVATE_SEC_KEY`, `USER_SEC`, `EUREKA_PASSWORD` y `CONFIG_SERVER_PASSWORD` son obligatorias: sin ellas `docker compose` no arranca. Los usuarios de Eureka y de `config-server` son `eureka` y `config`; se cambian con `EUREKA_USER` y `CONFIG_SERVER_USER` (opcionales). `EUREKA_USER` y `EUREKA_PASSWORD` van dentro de una URL: usar solo letras, números y `. _ ~ -`. `ADMIN_PASSWORD` solo se usa la primera vez, para crear el usuario `admin` con la base de `auth-service` vacía; si no se define, no se crea ningún usuario. Cambiarla después no tiene efecto. El panel de administración y `npm run seed` ingresan con ese usuario.
+
+Las cookies de sesión llevan `Secure`. Chrome, Edge y Firefox las aceptan en `http://localhost`; para usar la tienda por HTTP plano en otro nombre o IP (o con Safari en local), agregar `COOKIE_SECURE=false`. Así el token viaja sin cifrar: con HTTPS no definirla.
 
 2. Levantar todo (backend y tienda). `--build` es necesario para no reusar imágenes viejas:
 
@@ -263,7 +267,7 @@ Todos los procesos, incluido `eureka-server`, necesitan `EUREKA_PASSWORD` con el
 
 Para `auth-service` las tres variables tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
 
-`client-service`, `product-service`, `cart-service` y `sale-service` también necesitan `PRIVATE_SEC_KEY` y `USER_SEC` en su entorno, con los mismos valores.
+`client-service`, `product-service`, `cart-service` y `sale-service` también necesitan `PRIVATE_SEC_KEY` y `USER_SEC` en su entorno, con los mismos valores. `COOKIE_SECURE` (opcional, `true` por defecto) la leen `auth-service` y `client-service`.
 
 En Windows usar `mvnw.cmd`. La tienda se levanta con `npm run dev` en `frontend/`; para que use este gateway, definir `GATEWAY_URL=http://localhost:80`.
 
@@ -293,7 +297,8 @@ Por ejemplo: `http://localhost:8085/product-service/api/products/find/all`.
 
 | Método | Ruta | Descripción |
 |---|---|---|
-| POST | `/auth/login` | Recibe `{"username","password"}` y devuelve `{"username","msg","token"}`. 401 si las credenciales son incorrectas o la cuenta está deshabilitada o bloqueada |
+| POST | `/auth/login` | Recibe `{"username","password"}` y devuelve `{"username","msg","token"}` y deja el token en la cookie `bn_admin_token`. 401 si las credenciales son incorrectas o la cuenta está deshabilitada o bloqueada |
+| DELETE | `/auth/logout` | Vence la cookie `bn_admin_token`. Responde 204 |
 
 ```bash
 curl -X POST http://localhost:8085/auth-service/auth/login \
@@ -301,7 +306,7 @@ curl -X POST http://localhost:8085/auth-service/auth/login \
   -d '{"username":"admin","password":"<ADMIN_PASSWORD>"}'
 ```
 
-El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. En las tablas de abajo, **Acceso** indica quién puede llamar a cada ruta: *público* (sin token), *token* (cualquier token válido), *ADMIN* (token de administrador) o *dueño* (el cliente de esa cuenta o de ese carrito).
+El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (la tienda usa la cookie, ver [Seguridad](#decisiones-de-diseño)). En las tablas de abajo, **Acceso** indica quién puede llamar a cada ruta: *público* (sin token), *token* (cualquier token válido), *ADMIN* (token de administrador) o *dueño* (el cliente de esa cuenta o de ese carrito).
 
 ### client-service: `/api/clients`
 
@@ -312,7 +317,8 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. E
 | GET | `/api/clients/find/{id}/for-sale` | ADMIN o dueño | Datos del cliente que usan cart-service y sale-service |
 | GET | `/api/clients/find/email?email=` | ADMIN | Cliente por email |
 | POST | `/api/clients/create` | público | Crear cliente |
-| POST | `/api/clients/loginRequest` | público | Login (`email` + `password`): responde `{ client, token }`, o 401 si no coinciden |
+| POST | `/api/clients/loginRequest` | público | Login (`email` + `password`): responde `{ client, token }` y deja el token en la cookie `bn_client_token`, o 401 si no coinciden |
+| DELETE | `/api/clients/logout` | público | Vence la cookie `bn_client_token` (204) |
 | PUT | `/api/clients/update/{id}` | ADMIN o dueño | Actualizar |
 | DELETE | `/api/clients/delete/{id}` | ADMIN | Eliminar |
 
@@ -415,6 +421,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 - [x] Panel de administración (productos, categorías y fotos) con ingreso de administrador
 - [x] Eureka y `config-server` con HTTP Basic, puertos solo locales en Docker y `config-server` fuera del gateway
 - [x] Pantalla "Mi cuenta": el cliente ve y edita su perfil, con su token (`find/{id}` y `update/{id}`); un token vencido o de otra cuenta cierra la sesión con aviso
+- [x] La tienda no guarda tokens: viajan en cookies `HttpOnly` que el gateway convierte en `Authorization`, con protección CSRF y logout
 
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real

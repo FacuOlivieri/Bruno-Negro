@@ -6,12 +6,18 @@ import com.brunonegro.client_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.client_service.dto.LoginDTO;
 import com.brunonegro.client_service.dto.LoginResponseDTO;
 import com.brunonegro.client_service.service.ClientService;
+import com.brunonegro.client_service.utils.JwtUtils;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
@@ -21,6 +27,10 @@ public class ClientController {
 
     @Autowired
     private ClientService clientService;
+
+    // false only to serve over plain HTTP on a host other than localhost
+    @Value("${COOKIE_SECURE:true}")
+    private boolean cookieSecure;
 
 
     /////////////////////// Get ///////////////////////
@@ -76,8 +86,10 @@ public class ClientController {
     @PostMapping("/loginRequest")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
-    public LoginResponseDTO loginRequest(@Valid @RequestBody LoginDTO login){
-        return clientService.loginAutentification(login);
+    public LoginResponseDTO loginRequest(@Valid @RequestBody LoginDTO login, HttpServletResponse response){
+        LoginResponseDTO result = clientService.loginAutentification(login);
+        setTokenCookie(response, result.getToken(), Duration.ofMillis(JwtUtils.DURACION_TOKEN_MS));
+        return result;
     }
 
     /////////////////////// Put ///////////////////////
@@ -101,5 +113,26 @@ public class ClientController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable long id) {
         clientService.delete(id);
+    }
+
+    // The browser cannot delete an HttpOnly cookie. DELETE, so another site cannot trigger it with a form
+    @DeleteMapping("/logout")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(HttpServletResponse response) {
+        setTokenCookie(response, "", Duration.ZERO);
+    }
+
+
+    // api-gateway turns this cookie into the Authorization header
+    private void setTokenCookie(HttpServletResponse response, String token, Duration maxAge) {
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from("bn_client_token", token)
+                .httpOnly(true)
+                .secure(cookieSecure)
+                .sameSite("Strict")
+                .path("/")
+                .maxAge(maxAge)
+                .build()
+                .toString());
     }
 }

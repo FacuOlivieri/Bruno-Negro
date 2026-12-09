@@ -11,8 +11,7 @@ const NAMES = ['firstName', 'surname', 'email', 'password', 'cellPhone', 'addres
 export default function MyAccount() {
   const { client } = useSession();
   const { pathname } = useLocation();
-  // Una sesión guardada antes de que existiera el token no sirve: sin token el 403 no cierra la sesión.
-  if (!client?.token) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
+  if (!client) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
   return <Profile client={client} />;
 }
 
@@ -50,7 +49,6 @@ function Profile({ client }) {
     setSending(true);
     try {
       const updated = await api.updateMe(client.idClient, data);
-      // El update no devuelve token nuevo: se conserva el de la sesión.
       signIn({ ...client, ...updated });
       setProfile({ ...client, ...updated });
       form.elements.password.value = '';

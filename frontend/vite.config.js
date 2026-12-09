@@ -12,6 +12,8 @@ const proxy = {
 
 export default defineConfig({
   plugins: [react()],
-  server: { proxy },
+  // cors: false porque por defecto Vite responde preflights de otros puertos de localhost, y la protección
+  // CSRF del gateway supone que no hay CORS. preview lo hereda de server.
+  server: { proxy, cors: false },
   preview: { proxy },
 });
