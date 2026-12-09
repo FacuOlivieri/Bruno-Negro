@@ -1,4 +1,5 @@
 import { adminSignOut, isAdminSignedIn } from '../state/admin';
+import { forgetGuestCart } from '../state/guest';
 import { clientSignOut, getClient } from '../state/session';
 
 // Única puerta al backend: /gw lo reenvía Vite (desarrollo) o Caddy (producción) al API Gateway.
@@ -23,6 +24,9 @@ export async function request(path, { method = 'GET', body } = {}) {
   const admin = method !== 'GET' && path.startsWith('/product-service');
   const own = /^\/(client-service\/api\/clients\/(find|update)\/\d+$|cart-service\/|sale-service\/)/.test(path);
   const signedIn = admin ? isAdminSignedIn() : own && Boolean(getClient());
+  // Carrito y compra: sin cliente, quien llama es el invitado (cookie bn_guest_token).
+  const cartOrSale = /^\/(cart|sale)-service\//.test(path);
+  const guest = cartOrSale && !getClient();
   // X-Requested-With: sin él el gateway ignora la cookie (protección CSRF).
   // Con FormData el navegador arma solo el Content-Type (lleva el separador del multipart).
   const headers = {
@@ -40,8 +44,11 @@ export async function request(path, { method = 'GET', body } = {}) {
     throw new ApiError(0, 'No pudimos conectar con el servidor.');
   }
   const data = await response.json().catch(() => null);
+  // La cookie del invitado venció o el carrito ya no es suyo: se olvida el id y se arma otro al agregar.
+  if (guest && (response.status === 401 || response.status === 403)) forgetGuestCart();
   if (signedIn && (response.status === 401 || response.status === 403)) {
-    const expired = response.status === 401;
+    // En carrito y compra, si la cookie del cliente venció el gateway usa la del invitado y el 403 también es "venció".
+    const expired = response.status === 401 || cartOrSale;
     const notice = 'Tu sesión venció, ingresá de nuevo.';
     if (admin) {
       adminSignOut(expired ? notice : 'Ese usuario no tiene permiso de administrador.');

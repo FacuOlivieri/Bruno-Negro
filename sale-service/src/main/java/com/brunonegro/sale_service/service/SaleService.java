@@ -1,5 +1,6 @@
 package com.brunonegro.sale_service.service;
 
+import com.brunonegro.sale_service.dto.BuyerDTO;
 import com.brunonegro.sale_service.dto.CartDTO;
 import com.brunonegro.sale_service.dto.ProductDetailDTO;
 import com.brunonegro.sale_service.dto.SaleDTO;
@@ -11,7 +12,6 @@ import com.brunonegro.sale_service.model.Sale;
 import com.brunonegro.sale_service.repository.ICartAPI;
 import com.brunonegro.sale_service.repository.ISaleRepository;
 import com.brunonegro.sale_service.validator.CartValidator;
-import com.brunonegro.sale_service.validator.ClientValidator;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,9 +39,6 @@ public class SaleService implements ISaleService {
     @Autowired
     private CartValidator cartValidator;
 
-    @Autowired
-    private ClientValidator clientValidator;
-
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
     //Lee solo de la BD de ventas: el carrito ya no se consulta, las lineas estan congeladas
@@ -51,7 +48,7 @@ public class SaleService implements ISaleService {
         Sale foundSale = saleRepository.findById(id)
                 .orElseThrow(() -> new SaleNotFoundException("No se encuentra la venta en la base de datos"));
 
-        return SaleMapper.toDto(foundSale, clientValidator.findOrThrow(foundSale.getIdClient()));
+        return SaleMapper.toDto(foundSale);
     }
 
 
@@ -67,7 +64,7 @@ public class SaleService implements ISaleService {
         List<SaleDTO> salesDTOS = new ArrayList<>();
 
         for (Sale sale : sales) {
-            salesDTOS.add(SaleMapper.toDto(sale, clientValidator.findOrThrow(sale.getIdClient())));
+            salesDTOS.add(SaleMapper.toDto(sale));
         }
 
         return salesDTOS;
@@ -75,7 +72,7 @@ public class SaleService implements ISaleService {
 
     @Override
     @Transactional
-    public SaleDTO save(Long idCart) {
+    public SaleDTO save(Long idCart, BuyerDTO buyer) {
         CartDTO foundCart = cartValidator.findOrThrow(idCart);
         validateNotEmpty(foundCart, idCart);
         validateAllAvailable(foundCart);
@@ -83,6 +80,7 @@ public class SaleService implements ISaleService {
         Sale sale = new Sale();
         sale.setIdCart(idCart);
         sale.setSaleDate(LocalDate.now());
+        applyBuyer(sale, buyer);
         applyCartSnapshot(sale, foundCart);
 
         //save devuelve la entidad ya con su id: no hace falta volver a buscarla
@@ -90,7 +88,7 @@ public class SaleService implements ISaleService {
 
         clearCartAfterCommit(idCart);
 
-        return SaleMapper.toDto(savedSale, clientValidator.findOrThrow(savedSale.getIdClient()));
+        return SaleMapper.toDto(savedSale);
     }
 
 
@@ -103,7 +101,7 @@ public class SaleService implements ISaleService {
     }
 
 
-    //Vuelve a congelar la venta a partir del carrito indicado; nunca confia en precios que manda el cliente
+    //Vuelve a congelar la venta a partir del carrito indicado; nunca confia en precios que manda el cliente. El comprador no cambia
     @Override
     @Transactional
     public SaleDTO update(Long idSale, SaleDTO sale) {
@@ -122,7 +120,7 @@ public class SaleService implements ISaleService {
 
         Sale updatedSale = saleRepository.save(saleToUpdate);
 
-        return SaleMapper.toDto(updatedSale, clientValidator.findOrThrow(updatedSale.getIdClient()));
+        return SaleMapper.toDto(updatedSale);
     }
 
 
@@ -142,7 +140,16 @@ public class SaleService implements ISaleService {
         }
     }
 
-    //Copia cliente, total y lineas del carrito a la venta. Reemplaza las lineas anteriores si las habia
+    //Guarda la foto del comprador: la venta no vuelve a consultar a client-service
+    private void applyBuyer(Sale sale, BuyerDTO buyer) {
+        sale.setFirstName(buyer.getFirstName());
+        sale.setSurname(buyer.getSurname());
+        sale.setEmail(buyer.getEmail());
+        sale.setCellPhone(buyer.getCellPhone());
+        sale.setAddress(buyer.getAddress());
+    }
+
+    //Copia cliente (null si es un invitado), total y lineas del carrito a la venta. Reemplaza las lineas anteriores si las habia
     private void applyCartSnapshot(Sale sale, CartDTO cart) {
         sale.setIdClient(cart.getIdUser());
         sale.setTotalPrice(cart.getTotal());

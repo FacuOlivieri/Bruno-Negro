@@ -1,8 +1,10 @@
 package com.brunonegro.sale_service.controller;
 
+import com.brunonegro.sale_service.dto.BuyerDTO;
 import com.brunonegro.sale_service.dto.SaleDTO;
 import com.brunonegro.sale_service.model.Sale;
 import com.brunonegro.sale_service.service.SaleService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,12 +34,12 @@ public class SaleController {
         return saleService.findById(id);
     }
 
-    // cart-service decides whose cart it is: the forwarded token only reads (and empties) the caller's own cart
+    // Clients and guests both buy. cart-service decides whose cart it is: the forwarded token only reads (and empties) the caller's own cart
     @PostMapping("/create")
     @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
-    public SaleDTO create(@RequestParam Long idCarrito) {
-        return saleService.save(idCarrito);
+    public SaleDTO create(@RequestParam Long idCarrito, @Valid @RequestBody BuyerDTO buyer) {
+        return saleService.save(idCarrito, buyer);
     }
 
     @PutMapping("/update/{idSale}")

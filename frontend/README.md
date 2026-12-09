@@ -1,6 +1,6 @@
 # Tienda Bruno Negro (React + Vite)
 
-Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La tienda no guarda tokens: el login los deja en cookies `HttpOnly` y el API Gateway los usa solo en las escrituras del panel, en `/mi-cuenta`, en el carrito y en la compra (que solo aceptan al dueño); el catálogo es público. En `localStorage` quedan los datos del cliente, sin token, y una marca de que el admin ingresó. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
+Tienda de **demostración**: no toma pedidos reales. El panel `/admin` pide ingreso de administrador (usuario `admin` de `auth-service`), y las contraseñas de los clientes se guardan con BCrypt. La tienda no guarda tokens: el login los deja en cookies `HttpOnly` y el API Gateway los usa solo en las escrituras del panel, en `/mi-cuenta`, en el carrito y en la compra (que solo aceptan al dueño); el catálogo es público. En `localStorage` quedan los datos del cliente, sin token, el id del carrito de invitado (`bn.carrito`), y una marca de que el admin ingresó. No publicarla antes de revisar los pendientes de seguridad del [README de la raíz](../README.md#estado-y-roadmap).
 
 ## Correrla
 
@@ -42,3 +42,5 @@ Orden sugerido para leer el código: `main.jsx` → `App.jsx` → `pages/Catalog
 - Un producto cuyo nombre incluye `(por metro)` pide la cantidad en metros.
 - El precio del catálogo repite el cálculo de `PricesHelper`; si cambia allá, cambia `src/lib/price.js`.
 - Un carrito con `idCart: 0` es una falla del circuit breaker.
+- El carrito es del cliente en sesión o, si no hay, del invitado: `POST /client-service/api/clients/guest` deja la cookie `bn_guest_token` y el id del carrito va en `localStorage` (`bn.carrito`). Al ingresar, las líneas pasan al carrito del cliente.
+- `Checkout` pide nombre, apellido, email, teléfono y dirección (precargados con el perfil si hay sesión) y los manda a `sales/create`, con los mismos límites de largo que `BuyerDTO`.

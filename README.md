@@ -2,7 +2,7 @@
 
 E-commerce de artículos eléctricos armado como **microservicios independientes** con Spring Boot y Spring Cloud, con una tienda web en React. Cubre clientes, catálogo de productos, carrito de compras y ventas. Cada servicio tiene su propia base de datos, se descubre por nombre a través de Eureka y se expone por un API Gateway.
 
-> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product`, `cart` y `sale` los verifican. El cliente usa el suyo en "Mi cuenta", en el carrito y en la compra: cada uno accede solo a lo propio. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
+> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product`, `cart` y `sale` los verifican. El cliente usa el suyo en "Mi cuenta", en el carrito y en la compra, y quien no tiene cuenta usa un token de invitado para armar el carrito y comprar: cada uno accede solo a lo propio. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
 
 ## Stack
 
@@ -35,7 +35,6 @@ flowchart TB
         SA[sale-service] --> CA[cart-service]
         CA --> PR[product-service]
         CA --> CL[client-service]
-        SA --> CL
     end
 
     SA --- DB4[(Ventas)]
@@ -53,25 +52,47 @@ Los servicios no conocen host ni puerto de los demás: se llaman por nombre (`@F
 | `eureka-server` | 8761 | Registro y descubrimiento de servicios (pide usuario y contraseña) | — | — |
 | `config-server` | 8888 | Sirve la configuración de `config-data/` desde GitHub; por ahora solo la usa `client-service` (pide usuario y contraseña) | — | GitHub |
 | `auth-service` | 9100 | Login y emisión de tokens JWT; usuarios, roles y permisos | `BN_auth` | — |
-| `client-service` | 8000 | Alta, consulta y login de clientes | `BN_clientes` | — |
+| `client-service` | 8000 | Alta, consulta y login de clientes; token de invitado | `BN_clientes` | — |
 | `product-service` | 9001 | Productos (con 3 descuentos encadenados) y categorías | `BN_productos` | — |
-| `cart-service` | 7000 | Carrito por cliente; calcula precios y totales | `BN_carritos` | client, product |
-| `sale-service` | 10000 | Registra ventas a partir de un carrito | `BN_ventas` en Docker, `BN_sales` en local | cart, client |
+| `cart-service` | 7000 | Carrito por cliente o invitado; calcula precios y totales | `BN_carritos` | client, product |
+| `sale-service` | 10000 | Registra ventas a partir de un carrito | `BN_ventas` en Docker, `BN_sales` en local | cart |
 
 ## Flujos principales
 
 Las llamadas desde la tienda entran por el gateway.
 
+### Carrito de invitado
+
+Sin cuenta también se arma un carrito. La primera vez, la tienda pide un token de invitado y crea el carrito; el id del carrito queda en `localStorage` (`bn.carrito`) y el token, en la cookie `bn_guest_token`.
+
+```mermaid
+sequenceDiagram
+    actor U as Invitado
+    participant GW as api-gateway
+    participant CL as client-service
+    participant CA as cart-service
+
+    U->>GW: POST /client-service/api/clients/guest
+    GW->>CL: POST /api/clients/guest
+    CL-->>U: 204 + cookie bn_guest_token (guest-{uuid}, 7 días)
+    U->>GW: POST /cart-service/api/carts/create con {} (la cookie pasa a Authorization)
+    GW->>CA: POST /api/carts/create
+    Note over CA: Sin idUser es de invitado: guestId = nombre del token. Con idUser, 403
+    CA-->>U: 201 con idCart
+```
+
+Al iniciar sesión o registrarse, la tienda pasa las líneas del carrito de invitado al carrito del cliente (las agrega una por una) y olvida el id guardado solo si pasaron todas. Las lee antes de ingresar: después el gateway manda el token del cliente, que no es dueño del carrito de invitado.
+
 ### Agregar un producto al carrito
 
 ```mermaid
 sequenceDiagram
-    actor U as Cliente
+    actor U as Cliente o invitado
     participant GW as api-gateway
     participant CA as cart-service
     participant PR as product-service
 
-    U->>GW: PUT /cart-service/api/carts/add/{idCart} (con su token)
+    U->>GW: PUT /cart-service/api/carts/add/{idCart} (con su token o el de invitado)
     GW->>CA: PUT /api/carts/add/{idCart}
     CA->>CA: ¿el carrito es de quien llama? (si no, 401 o 403)
     CA->>PR: ¿existe el producto?
@@ -86,28 +107,28 @@ sequenceDiagram
 
 ### Registrar una venta
 
+Compra un cliente o un invitado. El cuerpo lleva los datos de contacto (nombre, apellido, email, teléfono y dirección); la tienda precarga el formulario con el perfil si hay sesión. `sale-service` no consulta a `client-service`: guarda esos datos en la venta.
+
 ```mermaid
 sequenceDiagram
-    actor U as Cliente
+    actor U as Cliente o invitado
     participant GW as api-gateway
     participant SA as sale-service
     participant CA as cart-service
-    participant CL as client-service
 
-    U->>GW: POST /sale-service/api/sales/create?idCarrito=1 (con su token)
+    U->>GW: POST /sale-service/api/sales/create?idCarrito=1 + datos de contacto (con su token)
     GW->>SA: POST /api/sales/create?idCarrito=1
+    Note over SA: 400 si algún dato falta o el email no es válido, antes de guardar nada
     rect rgba(128, 128, 128, 0.12)
         Note over SA: Transacción
         SA->>CA: carrito con precios recalculados (token reenviado)
         Note over CA: 403 si el carrito es de otro
         CA-->>SA: líneas y total
         Note over SA: 409 si alguna línea ya no está disponible
-        SA->>SA: guarda la foto del carrito
-        SA->>CL: datos del cliente
-        CL-->>SA: nombre, teléfono y dirección
+        SA->>SA: guarda la foto del carrito y del comprador
     end
     Note over SA: Commit
-    SA->>CA: vaciar carrito
+    SA->>CA: vaciar carrito (con el mismo token)
     Note over SA,CA: Si el vaciado falla, la venta se conserva
     SA-->>GW: venta registrada
     GW-->>U: 201
@@ -139,7 +160,8 @@ erDiagram
     CART ||--o{ PRODUCT_DETAIL : contiene
     CART {
         long idCart PK
-        long idUser
+        long idUser "null si es de invitado"
+        string guestId "null si es de un cliente"
     }
     PRODUCT_DETAIL {
         long idProductDetail PK
@@ -152,8 +174,13 @@ erDiagram
         long idSale PK
         date saleDate
         long idCart
-        long idClient
+        long idClient "null si compró un invitado"
         double totalPrice
+        string firstName
+        string surname
+        string email
+        string cellPhone
+        string address
     }
     SALE_DETAIL {
         long idSaleDetail PK
@@ -174,15 +201,15 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 
 ## Decisiones de diseño
 
-**Una base de datos por servicio.** Ningún servicio lee tablas de otro; todo pasa por su API. Por eso el carrito guarda solo `idUser` e `idProduct` y consulta nombre y precio al momento de mostrarlo.
+**Una base de datos por servicio.** Ningún servicio lee tablas de otro; todo pasa por su API. Por eso el carrito guarda solo `idUser` (o `guestId`, si es de un invitado) e `idProduct` y consulta nombre y precio al momento de mostrarlo.
 
-**La venta guarda una "foto" del carrito.** `SaleDetail` copia nombre, precio unitario y subtotal de cada línea. Si después cambia el precio en `product-service`, las ventas ya hechas no se modifican.
+**La venta guarda una "foto" del carrito y del comprador.** `SaleDetail` copia nombre, precio unitario y subtotal de cada línea. Si después cambia el precio en `product-service`, las ventas ya hechas no se modifican. Lo mismo con el contacto: nombre, apellido, email, teléfono y dirección se guardan en la `Sale` (todos con `@NotBlank` y `@Size`, el email también con `@Email`, validados con `@Valid`). Por eso `sale-service` no depende de `client-service`: si cae, igual se vende. `idClient` es `null` cuando compra un invitado. **Las ventas anteriores a este cambio no tienen datos de contacto**: salen con esos campos vacíos.
 
 **El carrito se vacía después del commit de la venta.** Venta y carrito viven en bases distintas, así que no hay una transacción que cubra las dos. `SaleService` registra el vaciado con `TransactionSynchronization.afterCommit()`:
 - Si el commit de la venta falla, el carrito no se toca y el cliente no pierde nada.
 - Si `cart-service` falla después del commit, la venta ya está guardada; se loguea el error y no se revierte.
 
-**Validación de existencia entre servicios.** Crear un carrito valida contra `client-service` que el cliente exista, y los productos del carrito se consultan en `product-service` con una sola llamada por lotes (`find/ids`).
+**Validación de existencia entre servicios.** Crear un carrito de cliente valida contra `client-service` que el cliente exista, y los productos del carrito se consultan en `product-service` con una sola llamada por lotes (`find/ids`).
 
 **Manejo de errores por servicio.** Cada uno tiene un `@RestControllerAdvice` que traduce las excepciones de dominio a respuestas JSON con su status. El formato todavía no es igual en todos.
 
@@ -196,10 +223,10 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 - `client-service`: `POST /api/clients/loginRequest` valida el email y la contraseña del cliente (guardada con BCrypt) y devuelve `{ client, token }`. Ese token tiene el rol `ROLE_USER` y el subject `client-{id}`. Las contraseñas guardadas antes en texto plano se pasan a BCrypt solas en el primer ingreso.
 - `client-service`, `product-service`, `cart-service` y `sale-service` verifican el token con `JwtTokenValidator`, un filtro stateless que va antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. El filtro solo identifica a quien llama: la cadena deja pasar todo y **cada regla de acceso está en un `@PreAuthorize` en el método del controller**. `ControllerSecurityTest` (en `client`, `product` y `sale`) falla si algún método queda sin anotación.
 - `cart-service` y `sale-service` reenvían el header `Authorization` en sus llamadas Feign (`FeignAuthInterceptor`).
-- **La tienda no guarda tokens.** Los dos logins, además de devolver el JWT en el body (para curl, `npm run seed` y otros clientes), lo dejan en una cookie `HttpOnly`, `SameSite=Strict`, `Secure`, que dura lo mismo que el token: `bn_admin_token` y `bn_client_token`. Un filtro de `api-gateway` (`CookieAuthFilter`) la convierte en `Authorization: Bearer` solo donde hace falta: la del admin en las escrituras de `product-service`; la del cliente en `find/{id}`, `update/{id}`, `cart-service` y `sale-service`. Si el pedido ya trae `Authorization`, gana ese header.
+- **La tienda no guarda tokens.** Los dos logins, además de devolver el JWT en el body (para curl, `npm run seed` y otros clientes), lo dejan en una cookie `HttpOnly`, `SameSite=Strict`, `Secure`, que dura lo mismo que el token: `bn_admin_token` y `bn_client_token`. Quien no tiene cuenta recibe de `client-service` (`POST /api/clients/guest`) un token de invitado (`guest-{uuid}`, rol `ROLE_GUEST`, 7 días) en `bn_guest_token`. Un filtro de `api-gateway` (`CookieAuthFilter`) la convierte en `Authorization: Bearer` solo donde hace falta: la del admin en las escrituras de `product-service`; la del cliente en `find/{id}`, `update/{id}`, `cart-service` y `sale-service` (en estos dos, si no hay cookie de cliente, la de invitado). Si el pedido ya trae `Authorization`, gana ese header.
 - **CSRF.** El gateway usa la cookie solo si el pedido trae el header `X-Requested-With`: otro origen no puede agregarlo sin un preflight CORS, y no hay CORS configurado. Quien agregue CORS tiene que revisar esta protección. Como el navegador no puede borrar una cookie `HttpOnly`, cada sesión se cierra con su `DELETE .../logout`, que la vence (el token sigue siendo válido hasta que expira).
 
-Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito, y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
+Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito (`client-{id}` o el `guestId` del invitado; un invitado solo crea carritos sin `idUser`, y su nombre `guest-{uuid}` nunca coincide con una regla de cliente), y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra (acepta a cualquier autenticado, invitados incluidos). Cualquiera puede pedir un token de invitado, así que cualquiera puede crear carritos y ventas de prueba: no hay límite de pedidos ni limpieza de carritos abandonados. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
 
 **Eureka y config-server con HTTP Basic.** El gateway y los servicios reenvían tokens de usuarios y administradores a lo que figure en Eureka: sin autenticación, cualquiera podía registrar una instancia falsa y recibirlos. Hoy los dos servidores piden usuario y contraseña en todas sus rutas (incluido el panel de Eureka), las contraseñas salen de variables de entorno sin valor por defecto y en Docker los puertos 8761 y 8888 se publican solo en `127.0.0.1`. El gateway no genera ruta hacia `config-server` (`include-expression`). La contraseña de Eureka viaja dentro de la URL `defaultZone`, así que solo admite letras, números y `. _ ~ -`: con otros caracteres `eureka-server` no arranca.
 
@@ -313,9 +340,10 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/clients/find/all` | ADMIN | Lista de clientes |
 | GET | `/api/clients/find/{id}` | ADMIN o dueño | Cliente por id |
-| GET | `/api/clients/find/{id}/for-sale` | ADMIN o dueño | Datos del cliente que usan cart-service y sale-service |
+| GET | `/api/clients/find/{id}/for-sale` | ADMIN o dueño | Datos del cliente que usa cart-service para validar que existe |
 | GET | `/api/clients/find/email?email=` | ADMIN | Cliente por email |
 | POST | `/api/clients/create` | público | Crear cliente |
+| POST | `/api/clients/guest` | público | Token de invitado en la cookie `bn_guest_token`, 7 días (204). Sirve para armar un carrito sin cuenta |
 | POST | `/api/clients/loginRequest` | público | Login (`email` + `password`): responde `{ client, token }` y deja el token en la cookie `bn_client_token`, o 401 si no coinciden |
 | DELETE | `/api/clients/logout` | público | Vence la cookie `bn_client_token` (204) |
 | PUT | `/api/clients/update/{id}` | ADMIN o dueño | Actualizar |
@@ -350,8 +378,8 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/carts/find/all` | ADMIN | Todos los carritos, con precios recalculados |
 | GET | `/api/carts/find/{id}` | ADMIN o dueño | Carrito por id |
-| GET | `/api/carts/find/user?idUser=` | ADMIN o dueño | Carrito de un cliente (si un producto ya no existe, su línea vuelve con `available: false`, sin precio, y se quita con `delete/{idCart}/product/{idProduct}`) |
-| POST | `/api/carts/create` | ADMIN o dueño | Crear carrito (valida que el cliente exista) |
+| GET | `/api/carts/find/user?idUser=` | ADMIN o cliente dueño (no invitados) | Carrito de un cliente (si un producto ya no existe, su línea vuelve con `available: false`, sin precio, y se quita con `delete/{idCart}/product/{idProduct}`) |
+| POST | `/api/carts/create` | ADMIN, cliente (su `idUser`) o invitado (sin `idUser`) | Crear carrito (con `idUser` valida que el cliente exista; sin `idUser` es de invitado) |
 | PUT | `/api/carts/add/{idCart}` | ADMIN o dueño | Agregar producto o sumar cantidad |
 | DELETE | `/api/carts/delete/{idCart}/product/{idProduct}` | ADMIN o dueño | Quitar un producto |
 | DELETE | `/api/carts/clear/{idCart}` | ADMIN o dueño | Vaciar el carrito (queda vivo) |
@@ -361,10 +389,10 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| GET | `/api/sales/find/all` | ADMIN | Todas las ventas |
+| GET | `/api/sales/find/all` | ADMIN | Todas las ventas, con `clientData` (los datos que dejó el comprador; vacío en las ventas viejas) |
 | GET | `/api/sales/find/{id}` | ADMIN | Venta por id |
-| POST | `/api/sales/create?idCarrito=` | token (ADMIN o dueño del carrito) | Registrar venta desde un carrito (`400` si está vacío, `409` si tiene productos que ya no están disponibles) |
-| PUT | `/api/sales/update/{idSale}` | ADMIN | Recalcular la venta desde un carrito |
+| POST | `/api/sales/create?idCarrito=` | token (cliente, invitado o ADMIN; el carrito tiene que ser suyo) | Registrar venta desde un carrito. Cuerpo: `{ firstName, surname, email, cellPhone, address }`, todos obligatorios (`400` con el motivo si falta alguno o el email no es válido; `400` si el carrito está vacío; `409` si tiene productos que ya no están disponibles) |
+| PUT | `/api/sales/update/{idSale}` | ADMIN | Recalcular la venta desde un carrito (conserva los datos del comprador) |
 | DELETE | `/api/sales/delete/{idSale}` | ADMIN | Eliminar |
 
 ### Ejemplo: de la compra a la venta
@@ -399,7 +427,8 @@ curl -X POST $API/cart-service/api/carts/create -H "$JSON" -H "$MINE" -d '{"idUs
 curl -X PUT  $API/cart-service/api/carts/add/1 -H "$JSON" -H "$MINE" -d '{"idProduct":1,"quantity":2}'
 
 # 5. Venta: congela el carrito y lo vacía
-curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
+curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$JSON" -H "$MINE" \
+  -d '{"firstName":"Ana","surname":"Perez","email":"ana@mail.com","cellPhone":"111","address":"Calle 1"}'
 ```
 
 ## Estado y roadmap
@@ -411,6 +440,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 - [x] CRUD de clientes, productos, categorías, carritos y ventas
 - [x] Manejo global de excepciones en cada servicio
 - [x] Venta con foto del carrito y vaciado post-commit
+- [x] Carrito y compra sin cuenta: token de invitado en cookie propia, contacto del comprador guardado en la venta y `sale-service` sin llamadas a `client-service`
 - [x] Circuit Breaker y Retry en `cart-service` y `sale-service`: configurados en `application.yaml`, `503` si el otro servicio cae y una sola llamada a `product-service` por carrito
 - [x] Tests unitarios de `product-service`
 - [x] Tienda en React: catálogo, producto, registro e ingreso, carrito y confirmación
@@ -426,7 +456,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
 - [ ] Desplegar en un servidor, con HTTPS
-- [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
+- [ ] Seguridad: límite de pedidos a `/api/clients/guest` y `sales/create`, limpieza de carritos de invitado abandonados, límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar de integrar `config-server`: hoy solo lo usa `client-service`
 - [ ] Unificar el formato de error y el nombre de la base de ventas

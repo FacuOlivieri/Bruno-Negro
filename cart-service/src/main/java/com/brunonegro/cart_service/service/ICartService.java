@@ -16,7 +16,7 @@ public interface ICartService {
 
     CartDTO findByIdUser(Long idUser);
 
-    CartDTO create(CartRequestDTO request);
+    CartDTO create(CartRequestDTO request, String username);
 
     void delete(Long id);
 

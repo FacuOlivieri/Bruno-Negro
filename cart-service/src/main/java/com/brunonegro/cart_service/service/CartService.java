@@ -64,11 +64,12 @@ public class CartService implements ICartService {
     }
 
 
-    //Lo usa @PreAuthorize en el controller. Un carrito inexistente no es de nadie: 403, sin revelar que ids existen
+    //Lo usa @PreAuthorize en el controller. Dueño: el cliente ("client-" + idUser) o el invitado (guestId). Un carrito inexistente no es de nadie: 403, sin revelar que ids existen
     @Override
     public boolean isOwner(Long idCart, String username) {
         return cartRepository.findById(idCart)
-                .map(cart -> ("client-" + cart.getIdUser()).equals(username))
+                .map(cart -> username.equals(cart.getGuestId())
+                        || (cart.getIdUser() != null && username.equals("client-" + cart.getIdUser())))
                 .orElse(false);
     }
 
@@ -77,12 +78,16 @@ public class CartService implements ICartService {
 
     @Override
     @Transactional
-    public CartDTO create(CartRequestDTO request) {
-            //Corta antes de crear nada si el cliente no existe en client-service
-            clientValidator.validateExists(request.getIdUser());
-
+    public CartDTO create(CartRequestDTO request, String username) {
             Cart newCart = new Cart();
-            newCart.setIdUser(request.getIdUser());
+            if (request.getIdUser() != null) {
+                //Corta antes de crear nada si el cliente no existe en client-service
+                clientValidator.validateExists(request.getIdUser());
+                newCart.setIdUser(request.getIdUser());
+            } else {
+                //Sin idUser es un carrito de invitado: lo identifica el nombre de su token ("guest-{uuid}")
+                newCart.setGuestId(username);
+            }
             newCart.setProductList(new ArrayList<>());
             cartRepository.save(newCart);
 

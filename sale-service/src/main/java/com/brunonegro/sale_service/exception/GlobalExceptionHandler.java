@@ -7,8 +7,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -22,11 +25,6 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(CartNotFoundException.class)
     public ResponseEntity<ErrorHandler> handleCartNotFound(CartNotFoundException exception, HttpServletRequest request) {
-        return build(HttpStatus.NOT_FOUND, exception.getMessage());
-    }
-
-    @ExceptionHandler(ClientNotFoundException.class)
-    public ResponseEntity<ErrorHandler> handleClientNotFound(ClientNotFoundException exception, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, exception.getMessage());
     }
 
@@ -45,6 +43,15 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, exception.getMessage());
     }
 
+    //Los datos del comprador no pasan @Valid: se devuelven los mensajes de cada campo
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorHandler> handleInvalidBuyer(MethodArgumentNotValidException exception, HttpServletRequest request) {
+        String messages = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getDefaultMessage())
+                .collect(Collectors.joining(". "));
+        return build(HttpStatus.BAD_REQUEST, messages);
+    }
+
     //JSON mal formado o incompleto (ej: falta un campo primitivo como totalPrice): es culpa del que llama, no un 500
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorHandler> handleNotReadable(HttpMessageNotReadableException exception, HttpServletRequest request) {
@@ -53,7 +60,7 @@ public class GlobalExceptionHandler {
 
     //////////////////////////////////////////   401 / 403   //////////////////////////////////////////
 
-    //cart-service o client-service rechazaron el token reenviado (ej: el carrito es de otro): no es un 502
+    //cart-service rechazo el token reenviado (ej: el carrito es de otro): no es un 502
     @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
     public ResponseEntity<ErrorHandler> handleFeignAuth(FeignException exception, HttpServletRequest request) {
         return build(HttpStatus.valueOf(exception.status()), "Access denied");
@@ -61,7 +68,7 @@ public class GlobalExceptionHandler {
 
     //////////////////////////////////////////   503   //////////////////////////////////////////
 
-    //cart-service o client-service caido despues de los reintentos (lo lanza el fallback del validator)
+    //cart-service caido despues de los reintentos (lo lanza el fallback del validator)
     @ExceptionHandler(ServiceUnavailableException.class)
     public ResponseEntity<ErrorHandler> handleServiceUnavailable(ServiceUnavailableException exception, HttpServletRequest request) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
@@ -76,7 +83,7 @@ public class GlobalExceptionHandler {
     //////////////////////////////////////////   502 / 500   //////////////////////////////////////////
 
     /*
-     * Fallas remotas que el service no tradujo: cart-service o client-service caido,
+     * Fallas remotas que el service no tradujo: cart-service caido,
      * timeout, o una respuesta con un status inesperado. El que llama no hizo nada mal,
      * asi que no puede recibir un 4xx.
      */

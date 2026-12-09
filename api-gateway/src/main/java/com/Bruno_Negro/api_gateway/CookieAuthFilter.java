@@ -18,6 +18,7 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Stream;
 
@@ -31,6 +32,7 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
     // Same names as the cookies set by auth-service and client-service
     private static final String ADMIN_COOKIE = "bn_admin_token";
     private static final String CLIENT_COOKIE = "bn_client_token";
+    private static final String GUEST_COOKIE = "bn_guest_token";
 
     private static final Set<HttpMethod> WRITES =
             Set.of(HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE);
@@ -43,8 +45,12 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        String cookieName = cookieFor(exchange);
-        HttpCookie cookie = cookieName == null ? null : request.getCookies().getFirst(cookieName);
+        // The first cookie of the list that the browser sent
+        HttpCookie cookie = cookiesFor(exchange).stream()
+                .map(request.getCookies()::getFirst)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
 
         // An explicit Authorization header wins
         if (cookie == null
@@ -58,16 +64,17 @@ public class CookieAuthFilter implements GlobalFilter, Ordered {
     }
 
     // The service comes from the matched route, not from parsing the incoming path
-    private String cookieFor(ServerWebExchange exchange) {
+    // Cart and sale: the client cookie wins; the guest one is used only if there is no client cookie
+    private List<String> cookiesFor(ServerWebExchange exchange) {
         Route route = exchange.getRequiredAttribute(ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
         String service = String.valueOf(route.getUri().getHost()).toLowerCase(Locale.ROOT);
         PathContainer path = exchange.getRequest().getPath().pathWithinApplication();
 
         return switch (service) {
-            case "product-service" -> WRITES.contains(exchange.getRequest().getMethod()) ? ADMIN_COOKIE : null;
-            case "client-service" -> OWN_ACCOUNT.stream().anyMatch(p -> p.matches(path)) ? CLIENT_COOKIE : null;
-            case "cart-service", "sale-service" -> CLIENT_COOKIE;
-            default -> null;
+            case "product-service" -> WRITES.contains(exchange.getRequest().getMethod()) ? List.of(ADMIN_COOKIE) : List.of();
+            case "client-service" -> OWN_ACCOUNT.stream().anyMatch(p -> p.matches(path)) ? List.of(CLIENT_COOKIE) : List.of();
+            case "cart-service", "sale-service" -> List.of(CLIENT_COOKIE, GUEST_COOKIE);
+            default -> List.of();
         };
     }
 

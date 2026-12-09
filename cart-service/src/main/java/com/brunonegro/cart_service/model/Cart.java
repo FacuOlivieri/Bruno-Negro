@@ -21,7 +21,9 @@ public class Cart {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long idCart;
+    // Only one of the two is set: idUser for a client cart, guestId (the guest token subject) for a guest cart
     private Long idUser;
+    private String guestId;
 
     @OneToMany(mappedBy = "cart", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<ProductDetail> productList = new ArrayList<>();
