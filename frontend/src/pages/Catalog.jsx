@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useCatalog } from '../state/catalog';
-import { categoryColor, isByMeter, queryProducts, titleCase } from '../lib/catalog';
+import { brandsOf, categoryColor, isByMeter, queryProducts, titleCase } from '../lib/catalog';
 import { finalPrice, money } from '../lib/price';
 import AddButton from '../components/AddButton';
 import { Loading, Message, ProductPhoto } from '../components/ui';
@@ -11,7 +11,7 @@ export default function Catalog() {
   const [params, setParams] = useSearchParams();
   const category = categories.find((c) => String(c.idCategory) === params.get('categoria'));
   const title = category ? titleCase(category.name) : 'Todos los productos';
-  const brands = [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
+  const brands = brandsOf(products);
   const { items, total, pages, page } = queryProducts(products, {
     q: params.get('q'), category: params.get('categoria'), brand: params.get('marca'),
     sort: params.get('orden'), page: params.get('pagina'),

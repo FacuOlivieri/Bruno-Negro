@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { deleteProduct } from '../../api/products';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { Loading, Message, ProductPhoto } from '../../components/ui';
-import { categoryColor, queryProducts, titleCase } from '../../lib/catalog';
+import { brandsOf, categoryColor, queryProducts, titleCase } from '../../lib/catalog';
 import { finalPrice, money } from '../../lib/price';
 import { useCatalog } from '../../state/catalog';
 
@@ -15,8 +15,11 @@ export default function Products() {
   const [pending, setPending] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  const brands = brandsOf(products);
+  // Una marca que ya no existe (se borró su último producto) no filtra: el select mostraría "Todas" con la tabla vacía.
+  const brand = brands.includes(params.get('marca')) ? params.get('marca') : '';
   const { items, total, pages, page } = queryProducts(products, {
-    q: params.get('q'), category: params.get('categoria'), page: params.get('pagina'),
+    q: params.get('q'), category: params.get('categoria'), brand, page: params.get('pagina'),
   });
 
   useEffect(() => { document.title = 'Productos | Administración | Bruno Negro'; }, []);
@@ -73,6 +76,12 @@ export default function Products() {
           <select value={params.get('categoria') || ''} onChange={(e) => change('categoria', e.target.value)}>
             <option value="">Todas</option>
             {categories.map((c) => <option key={c.idCategory} value={c.idCategory}>{titleCase(c.name)}</option>)}
+          </select>
+        </label>
+        <label>Marca
+          <select value={brand} onChange={(e) => change('marca', e.target.value)}>
+            <option value="">Todas</option>
+            {brands.map((b) => <option key={b}>{b}</option>)}
           </select>
         </label>
         <Link className="button" to="/admin/productos/nuevo">Nuevo producto</Link>
