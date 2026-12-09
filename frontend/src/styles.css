@@ -192,6 +192,18 @@ html:has(.drawer[open]) { overflow: hidden; }
 .admin-table td.row-actions { display: table-cell; text-align: right; }
 .admin-table td.row-actions > * + * { margin-left: 0.5rem; }
 .admin-table th:nth-child(4), .admin-table td:nth-child(4) { text-align: right; }
+/* Ventas: un tbody por venta (fila de datos + fila con el detalle desplegable) */
+.sales-table { margin-top: 0.5rem; }
+.sales-table > tbody > tr > :is(th, td):not(.num) { text-align: left; }
+.sales-table > tbody > tr > th { font: 700 1.15rem var(--head); color: var(--blue); }
+.sales-table > tbody > tr:first-child > * { border-bottom: 0; padding-bottom: 0.25rem; }
+.sales-table .num { white-space: nowrap; }
+.sale-more > td { padding-top: 0; }
+.sale-more summary { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--blue); font-weight: 600; cursor: pointer; }
+.sale-lines { margin: 0.5rem 0 0; }
+.sale-lines :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; }
+.sale-lines thead th { border-bottom-width: 1px; }
+.sale-more .facts { margin: 0.5rem 0 1rem; }
 .confirm { max-width: min(30rem, 92vw); padding: 1.5rem; border: 1px solid var(--rule); border-radius: 4px; color: var(--ink); }
 .confirm::backdrop { background: #0a1b26a6; }
 .confirm h2 { margin-top: 0; }
@@ -237,6 +249,18 @@ legend { padding: 0 0.4rem; font: 700 1.1rem var(--head); }
   .admin-table td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; color: var(--soft); }
   .admin-table td.row-actions { grid-column: 1 / -1; grid-row: 4; display: flex; justify-content: flex-start; margin-top: 0.4rem; }
   .admin-table td.row-actions > * + * { margin-left: 0; }
+  /* Ventas: sin encabezados visibles, cada venta es un bloque y cada línea lleva su rótulo (data-label) */
+  .sales-table thead, .sale-lines thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .sales-table > tbody > tr:first-child { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 1rem; padding-top: 0.75rem; }
+  .sales-table > tbody > tr:first-child > :is(th, td) { padding: 0; }
+  .sales-table > tbody > tr:first-child > th::before { content: 'N° '; }
+  .sales-table > tbody > tr:first-child > td:nth-child(2), .sales-table > tbody > tr:first-child > td:nth-child(3) { grid-column: 1 / -1; color: var(--soft); }
+  .sales-table > tbody > tr:first-child > td.num { grid-column: 2; grid-row: 1; }
+  .sales-table > tbody > tr:last-child > td { display: block; padding-left: 0; padding-right: 0; }
+  .sale-lines tr { display: grid; gap: 0.1rem; padding: 0.5rem 0; border-bottom: 1px solid var(--rule); }
+  .sale-lines td { display: flex; justify-content: space-between; gap: 1rem; padding: 0; border: 0; }
+  .sale-lines td[data-label]::before { content: attr(data-label); color: var(--soft); }
+  .sale-lines td:first-child { font-weight: 600; }
   .product { grid-template-columns: 1fr; gap: 1.5rem; }
   .line, .line.unavailable { grid-template-columns: 5rem 1fr; }
   .line > :nth-child(n + 3) { grid-column: 2; justify-self: start; }
