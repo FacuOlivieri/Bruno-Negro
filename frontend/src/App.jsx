@@ -3,17 +3,28 @@ import { Link, Navigate, Route, Routes, useLocation } from 'react-router';
 import Header from './components/Header';
 import AdminHeader from './components/AdminHeader';
 import RequireAdmin from './components/RequireAdmin';
+import Footer from './components/Footer';
 import AdminProducts from './pages/admin/Products';
 import AdminCategories from './pages/admin/Categories';
 import AdminSales from './pages/admin/Sales';
 import ProductForm from './pages/admin/ProductForm';
 import { Message } from './components/ui';
 import Catalog from './pages/Catalog';
+import Home from './pages/Home';
 import Product from './pages/Product';
 import Account from './pages/Account';
 import MyAccount from './pages/MyAccount';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
+
+// El catálogo vivía en "/": los enlaces viejos con búsqueda o filtros siguen sirviendo.
+const CATALOG_PARAMS = ['q', 'categoria', 'marca', 'orden', 'pagina'];
+
+function Start() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  return CATALOG_PARAMS.some((key) => params.has(key)) ? <Navigate to={`/productos${search}`} replace /> : <Home />;
+}
 
 export default function App() {
   const { pathname, state } = useLocation();
@@ -46,7 +57,8 @@ export default function App() {
             <Route path="/admin/categorias" element={<AdminCategories />} />
             <Route path="/admin/ventas" element={<AdminSales />} />
           </Route>
-          <Route path="/" element={<Catalog />} />
+          <Route path="/" element={<Start />} />
+          <Route path="/productos" element={<Catalog />} />
           <Route path="/producto/:id" element={<Product />} />
           <Route path="/ingresar" element={<Account mode="login" />} />
           <Route path="/registro" element={<Account mode="register" />} />
@@ -54,10 +66,11 @@ export default function App() {
           <Route path="/carrito" element={<Cart />} />
           <Route path="/confirmar" element={<Checkout />} />
           <Route path="*" element={
-            <Message title="Esa página no existe"><Link className="button" to="/">Ir al catálogo</Link></Message>
+            <Message title="Esa página no existe"><Link className="button" to="/productos">Ir al catálogo</Link></Message>
           } />
         </Routes>
       </main>
+      {!admin && <Footer />}
     </>
   );
 }

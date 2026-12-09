@@ -58,7 +58,7 @@ export default function Checkout() {
         <h1>Pedido de demostración registrado</h1>
         <p role="status">Venta número <strong>{sale.idSale}</strong>. No se cobra ni se entrega nada.</p>
         <Summary lines={sale.details} total={sale.totalPrice} />
-        <Link className="button" to="/">Volver al catálogo</Link>
+        <Link className="button" to="/productos">Volver al catálogo</Link>
       </div>
     );
   }
@@ -76,7 +76,7 @@ export default function Checkout() {
     return (
       <Message title="No hay nada para confirmar">
         {error && <p className="error" role="alert">{error}</p>}
-        <Link className="button" to="/">Ver el catálogo</Link>
+        <Link className="button" to="/productos">Ver el catálogo</Link>
       </Message>
     );
   }

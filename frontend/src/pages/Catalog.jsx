@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { useCatalog } from '../state/catalog';
-import { brandsOf, categoryColor, isByMeter, queryProducts, titleCase } from '../lib/catalog';
-import { finalPrice, money } from '../lib/price';
-import AddButton from '../components/AddButton';
-import { Loading, Message, ProductPhoto } from '../components/ui';
+import { brandsOf, categoryColor, queryProducts, titleCase } from '../lib/catalog';
+import ProductCard from '../components/ProductCard';
+import { Loading, Message } from '../components/ui';
 
 export default function Catalog() {
   const { status, products, categories, reload } = useCatalog();
@@ -69,22 +68,7 @@ export default function Catalog() {
       )}
 
       <ul className="plates">
-        {items.map((p) => (
-          <li key={p.idProduct} className="plate">
-            <p className="code">{p.code}</p>
-            <Link to={`/producto/${p.idProduct}`} className="plate-link">
-              <ProductPhoto src={p.imageUrl} />
-              <h2>{p.productName}</h2>
-            </Link>
-            <p className="brand">{p.brand}</p>
-            <div className="plate-foot">
-              <p className="price">{money(finalPrice(p))}{isByMeter(p.productName) && <span> por metro</span>}</p>
-              {isByMeter(p.productName)
-                ? <Link className="button secondary" to={`/producto/${p.idProduct}`}>Elegir metros</Link>
-                : <AddButton idProduct={p.idProduct} name={p.productName} />}
-            </div>
-          </li>
-        ))}
+        {items.map((p) => <ProductCard key={p.idProduct} product={p} />)}
       </ul>
 
       {pages > 1 && (

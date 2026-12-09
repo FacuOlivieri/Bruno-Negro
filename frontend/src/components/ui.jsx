@@ -20,6 +20,8 @@ export function ProductPhoto({ src, alt = '' }) {
 
 const PATHS = {
   menu: 'M3 6h18M3 12h18M3 18h18',
+  left: 'M15 5l-7 7 7 7',
+  right: 'M9 5l7 7-7 7',
   close: 'M5 5l14 14M19 5L5 19',
   cart: 'M3 4h2l2.4 11h10.2L20 7H6.2M9.5 20h.01M16.5 20h.01',
   search: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4',
