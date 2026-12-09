@@ -9,7 +9,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @FeignClient(name = "client-service")
 public interface IClientAPI {
 
-    // Only checks that the client exists (404 if not). for-sale is the public endpoint, so it does not return the email
+    // Only checks that the client exists (404 if not). for-sale lets in the owner or an admin (the caller's token is forwarded) and does not return the email
     @GetMapping("/api/clients/find/{id}/for-sale")
     void checkExists(@PathVariable long id);
 

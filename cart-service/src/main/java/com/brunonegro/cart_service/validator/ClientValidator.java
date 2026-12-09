@@ -27,6 +27,10 @@ public class ClientValidator {
     }
 
     public void  fallbackClientServiceUnavailable(Long idClient, FeignException exception) {
+        //Un 401/403 no es una caida del servicio: no se convierte en 503
+        if (exception instanceof FeignException.Unauthorized || exception instanceof FeignException.Forbidden) {
+            throw exception;
+        }
         throw new ServiceUnavailableException("Client-Service");
     }
 

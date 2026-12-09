@@ -2,7 +2,7 @@
 
 E-commerce de artículos eléctricos armado como **microservicios independientes** con Spring Boot y Spring Cloud, con una tienda web en React. Cubre clientes, catálogo de productos, carrito de compras y ventas. Cada servicio tiene su propia base de datos, se descubre por nombre a través de Eureka y se expone por un API Gateway.
 
-> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product` y `sale` los verifican. El cliente ya usa el suyo en la pantalla "Mi cuenta"; el carrito sigue abierto a propósito (ver el [roadmap](#estado-y-roadmap)). La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
+> Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product`, `cart` y `sale` los verifican. El cliente usa el suyo en "Mi cuenta", en el carrito y en la compra: cada uno accede solo a lo propio. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
 
 ## Stack
 
@@ -50,6 +50,7 @@ Los servicios no conocen host ni puerto de los demás: se llaman por nombre (`@F
 |---|---|---|---|---|
 | `api-gateway` | 80 (8085 en Docker) | Punto de entrada único | — | los cuatro servicios |
 | `eureka-server` | 8761 | Registro y descubrimiento de servicios | — | — |
+| `config-server` | 8888 | Sirve la configuración de `config-data/` desde GitHub; por ahora solo la usa `client-service` | — | GitHub |
 | `auth-service` | 9100 | Login y emisión de tokens JWT; usuarios, roles y permisos | `BN_auth` | — |
 | `client-service` | 8000 | Alta, consulta y login de clientes | `BN_clientes` | — |
 | `product-service` | 9001 | Productos (con 3 descuentos encadenados) y categorías | `BN_productos` | — |
@@ -69,8 +70,9 @@ sequenceDiagram
     participant CA as cart-service
     participant PR as product-service
 
-    U->>GW: PUT /cart-service/api/carts/add/{idCart}
+    U->>GW: PUT /cart-service/api/carts/add/{idCart} (con su token)
     GW->>CA: PUT /api/carts/add/{idCart}
+    CA->>CA: ¿el carrito es de quien llama? (si no, 401 o 403)
     CA->>PR: ¿existe el producto?
     PR-->>CA: producto
     CA->>CA: guarda o suma la cantidad
@@ -80,7 +82,7 @@ sequenceDiagram
     end
     CA-->>GW: carrito con subtotales y total
     GW-->>U: 200
-    Note over CA,PR: Si algo falla, el fallback responde 200 con idCart 0
+    Note over CA,PR: Si algo falla (salvo 401 o 403), el fallback responde 200 con idCart 0
 ```
 
 ### Registrar una venta
@@ -93,11 +95,12 @@ sequenceDiagram
     participant CA as cart-service
     participant CL as client-service
 
-    U->>GW: POST /sale-service/api/sales/create?idCarrito=1
+    U->>GW: POST /sale-service/api/sales/create?idCarrito=1 (con su token)
     GW->>SA: POST /api/sales/create?idCarrito=1
     rect rgba(128, 128, 128, 0.12)
         Note over SA: Transacción
-        SA->>CA: carrito con precios recalculados
+        SA->>CA: carrito con precios recalculados (token reenviado)
+        Note over CA: 403 si el carrito es de otro
         CA-->>SA: líneas y total
         SA->>SA: guarda la foto del carrito
         SA->>CL: datos del cliente
@@ -187,14 +190,14 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 
 **Resiliencia.** `cart-service` protege sus llamadas a otros servicios con Circuit Breaker y Retry de Resilience4j. Limitación conocida: si falla agregar un producto, el fallback responde `200` con un carrito vacío (`idCart: 0`). El frontend lo trata como error; corregirlo en el backend está en el roadmap.
 
-**Seguridad: JWT, BCrypt y `@PreAuthorize`.** Dos servicios emiten tokens y tres los verifican con la misma clave (`PRIVATE_SEC_KEY`) y el mismo emisor (`USER_SEC`):
+**Seguridad: JWT, BCrypt y `@PreAuthorize`.** Dos servicios emiten tokens y cuatro los verifican con la misma clave (`PRIVATE_SEC_KEY`) y el mismo emisor (`USER_SEC`):
 
 - `auth-service`: `POST /auth/login` valida usuario y contraseña (BCrypt) y devuelve un JWT firmado con HMAC256 que dura 30 minutos. Es el login de los administradores; el token lleva el rol (`ROLE_ADMIN`) y los permisos (`READ`, `CREATE`, `UPDATE`, `DELETE`) en el claim `authorities`.
 - `client-service`: `POST /api/clients/loginRequest` valida el email y la contraseña del cliente (guardada con BCrypt) y devuelve `{ client, token }`. Ese token tiene el rol `ROLE_USER` y el subject `client-{id}`. Las contraseñas guardadas antes en texto plano se pasan a BCrypt solas en el primer ingreso.
-- `client-service`, `product-service` y `sale-service` verifican el token con `JwtTokenValidator`, un filtro stateless que va antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. El filtro solo identifica a quien llama: la cadena deja pasar todo y **cada regla de acceso está en un `@PreAuthorize` en el método del controller**. `ControllerSecurityTest` falla si algún método queda sin anotación.
+- `client-service`, `product-service`, `cart-service` y `sale-service` verifican el token con `JwtTokenValidator`, un filtro stateless que va antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. El filtro solo identifica a quien llama: la cadena deja pasar todo y **cada regla de acceso está en un `@PreAuthorize` en el método del controller**. `ControllerSecurityTest` (en `client`, `product` y `sale`) falla si algún método queda sin anotación.
 - `cart-service` y `sale-service` reenvían el header `Authorization` en sus llamadas Feign (`FeignAuthInterceptor`).
 
-Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar, leer el catálogo, armar el carrito y comprar no piden token. Crear, editar y borrar productos, categorías y ventas, listar clientes o ventas, y editar o borrar clientes, son solo `ADMIN`. Un cliente puede editar solo su propia cuenta.
+Quién puede qué (la columna *Acceso* de la sección [API](#api) lo detalla): registrarse, ingresar y leer el catálogo no piden token. El carrito, la compra y los datos de un cliente son solo del dueño o de un `ADMIN`: `cart-service` compara el subject del token con el dueño del carrito, y `sale-service` se apoya en esa regla porque lee y vacía el carrito con el token de quien compra. Crear, editar y borrar productos y categorías, ver, editar y borrar ventas, listar clientes, carritos o ventas, y borrar clientes, son solo `ADMIN`.
 
 Los usuarios de `auth-service` (`UserSec`) son independientes de los clientes de la tienda (`Client`). Un token vencido o alterado devuelve 401 incluso en las rutas públicas, porque el filtro lo rechaza antes.
 
@@ -238,11 +241,12 @@ Más detalles en [`frontend/README.md`](frontend/README.md).
 
 Requisitos: **JDK 25** y **MySQL** en `localhost:3306`. Las bases se crean solas (`createDatabaseIfNotExist=true`) y las tablas con `ddl-auto: update`. Por defecto se conecta como `root` sin contraseña; para cambiarlo, definir `DB_USER` y `DB_PASSWORD`.
 
-Cada servicio va en su propia terminal, parado en su carpeta. Eureka tiene que arrancar primero:
+Cada servicio va en su propia terminal, parado en su carpeta. Primero Eureka y después `config-server`: `client-service` no arranca si no lo encuentra en `localhost:8888`.
 
 ```bash
 cd eureka-server   && ./mvnw spring-boot:run   # 1. siempre primero
-cd client-service  && ./mvnw spring-boot:run   # 2. el resto, en cualquier orden
+cd config-server   && ./mvnw spring-boot:run   # 2. antes que client-service
+cd client-service  && ./mvnw spring-boot:run   # 3. el resto, en cualquier orden
 cd product-service && ./mvnw spring-boot:run
 cd cart-service    && ./mvnw spring-boot:run
 cd sale-service    && ./mvnw spring-boot:run
@@ -252,7 +256,11 @@ cd api-gateway     && ./mvnw spring-boot:run   # usa el puerto 80
 
 Para `auth-service` las tres variables tienen que estar en el entorno del proceso (variables del sistema o la Run Configuration del IDE): Spring no lee el `.env` de la raíz.
 
+`client-service`, `product-service`, `cart-service` y `sale-service` también necesitan `PRIVATE_SEC_KEY` y `USER_SEC` en su entorno, con los mismos valores.
+
 En Windows usar `mvnw.cmd`. Para que la tienda use este gateway, definir `GATEWAY_URL=http://localhost:80`.
+
+`config-server` lee `config-data/` de la rama `main` **en GitHub**, no de la copia local: necesita internet, y un cambio ahí recién se aplica después de hacer push y reiniciar el servicio. Para las claves que están en los dos lados, `config-data/client-service.yaml` pisa al `application.yaml` de `client-service`.
 
 ### Tests
 
@@ -286,7 +294,7 @@ curl -X POST http://localhost:8085/auth-service/auth/login \
   -d '{"username":"admin","password":"<ADMIN_PASSWORD>"}'
 ```
 
-El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. En las tablas de abajo, **Acceso** indica quién puede llamar a cada ruta: *público* (sin token), *ADMIN* (token de administrador) o *dueño* (el cliente de esa cuenta).
+El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. En las tablas de abajo, **Acceso** indica quién puede llamar a cada ruta: *público* (sin token), *token* (cualquier token válido), *ADMIN* (token de administrador) o *dueño* (el cliente de esa cuenta o de ese carrito).
 
 ### client-service: `/api/clients`
 
@@ -294,7 +302,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. E
 |---|---|---|---|
 | GET | `/api/clients/find/all` | ADMIN | Lista de clientes |
 | GET | `/api/clients/find/{id}` | ADMIN o dueño | Cliente por id |
-| GET | `/api/clients/find/{id}/for-sale` | público | Datos del cliente que usa sale-service |
+| GET | `/api/clients/find/{id}/for-sale` | ADMIN o dueño | Datos del cliente que usan cart-service y sale-service |
 | GET | `/api/clients/find/email?email=` | ADMIN | Cliente por email |
 | POST | `/api/clients/create` | público | Crear cliente |
 | POST | `/api/clients/loginRequest` | público | Login (`email` + `password`): responde `{ client, token }`, o 401 si no coinciden |
@@ -327,14 +335,14 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. E
 
 | Método | Ruta | Acceso | Descripción |
 |---|---|---|---|
-| GET | `/api/carts/find/all` | público | Todos los carritos, con precios recalculados |
-| GET | `/api/carts/find/{id}` | público | Carrito por id |
-| GET | `/api/carts/find/user?idUser=` | público | Carrito de un cliente |
-| POST | `/api/carts/create` | público | Crear carrito (valida que el cliente exista) |
-| PUT | `/api/carts/add/{idCart}` | público | Agregar producto o sumar cantidad |
-| DELETE | `/api/carts/delete/{idCart}/product/{idProduct}` | público | Quitar un producto |
-| DELETE | `/api/carts/clear/{idCart}` | público | Vaciar el carrito (queda vivo) |
-| DELETE | `/api/carts/delete/{id}` | público | Eliminar el carrito |
+| GET | `/api/carts/find/all` | ADMIN | Todos los carritos, con precios recalculados |
+| GET | `/api/carts/find/{id}` | ADMIN o dueño | Carrito por id |
+| GET | `/api/carts/find/user?idUser=` | ADMIN o dueño | Carrito de un cliente |
+| POST | `/api/carts/create` | ADMIN o dueño | Crear carrito (valida que el cliente exista) |
+| PUT | `/api/carts/add/{idCart}` | ADMIN o dueño | Agregar producto o sumar cantidad |
+| DELETE | `/api/carts/delete/{idCart}/product/{idProduct}` | ADMIN o dueño | Quitar un producto |
+| DELETE | `/api/carts/clear/{idCart}` | ADMIN o dueño | Vaciar el carrito (queda vivo) |
+| DELETE | `/api/carts/delete/{id}` | ADMIN o dueño | Eliminar el carrito |
 
 ### sale-service: `/api/sales`
 
@@ -342,7 +350,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>`. E
 |---|---|---|---|
 | GET | `/api/sales/find/all` | ADMIN | Todas las ventas |
 | GET | `/api/sales/find/{id}` | ADMIN | Venta por id |
-| POST | `/api/sales/create?idCarrito=` | público | Registrar venta desde un carrito (falla si está vacío) |
+| POST | `/api/sales/create?idCarrito=` | token (ADMIN o dueño del carrito) | Registrar venta desde un carrito (falla si está vacío) |
 | PUT | `/api/sales/update/{idSale}` | ADMIN | Recalcular la venta desde un carrito |
 | DELETE | `/api/sales/delete/{idSale}` | ADMIN | Eliminar |
 
@@ -361,19 +369,24 @@ AUTH="Authorization: Bearer $TOKEN"
 
 # 1. Cliente (el registro es público)
 curl -X POST $API/client-service/api/clients/create -H "$JSON" \
-  -d '{"firstName":"Ana","surname":"Perez","email":"ana@mail.com","password":"1234","cellPhone":"111","address":"Calle 1"}'
+  -d '{"firstName":"Ana","surname":"Perez","email":"ana@mail.com","password":"12345678","cellPhone":"111","address":"Calle 1"}'
 
 # 2. Categoría y producto (hay que mandar los tres descuentos, aunque sean 0)
 curl -X POST $API/product-service/api/categories/create -H "$JSON" -H "$AUTH" -d '{"name":"Termicas"}'
 curl -X POST $API/product-service/api/products/create -H "$JSON" -H "$AUTH" \
   -d '{"code":"TER-001","productName":"Llave termica","description":"Bipolar","unitPrice":10000,"idCategory":1,"imageUrl":"","brand":"Sica","firstDescount":10,"secondDescount":0,"thirdDescount":0}'
 
-# 3. Carrito del cliente y producto dentro
-curl -X POST $API/cart-service/api/carts/create -H "$JSON" -d '{"idUser":1}'
-curl -X PUT  $API/cart-service/api/carts/add/1 -H "$JSON" -d '{"idProduct":1,"quantity":2}'
+# 3. Ingresar como el cliente (su carrito y su compra exigen su token)
+CLIENT_TOKEN=$(curl -s -X POST $API/client-service/api/clients/loginRequest -H "$JSON" \
+  -d '{"email":"ana@mail.com","password":"12345678"}' | sed 's/.*"token":"\([^"]*\)".*/\1/')
+MINE="Authorization: Bearer $CLIENT_TOKEN"
 
-# 4. Venta: congela el carrito y lo vacía
-curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
+# 4. Carrito del cliente y producto dentro
+curl -X POST $API/cart-service/api/carts/create -H "$JSON" -H "$MINE" -d '{"idUser":1}'
+curl -X PUT  $API/cart-service/api/carts/add/1 -H "$JSON" -H "$MINE" -d '{"idProduct":1,"quantity":2}'
+
+# 5. Venta: congela el carrito y lo vacía
+curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 ```
 
 ## Estado y roadmap
@@ -390,6 +403,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
 - [x] Tienda en React: catálogo, producto, registro e ingreso, carrito y confirmación
 - [x] `auth-service`: login con JWT y BCrypt, usuarios, roles y permisos, y cadena de filtros stateless
 - [x] `client-service`, `product-service` y `sale-service` protegidos con JWT y `@PreAuthorize` (con un test que exige la anotación en cada método), y token reenviado en las llamadas Feign
+- [x] `cart-service` protegido con JWT: carrito, compra y `for-sale` solo para el dueño o un `ADMIN`
 - [x] Contraseñas de clientes con BCrypt; el login del cliente devuelve un token y el cliente puede editar solo su cuenta
 - [x] Panel de administración (productos, categorías y fotos) con ingreso de administrador
 - [x] Pantalla "Mi cuenta": el cliente ve y edita su perfil, con su token (`find/{id}` y `update/{id}`); un token vencido o de otra cuenta cierra la sesión con aviso
@@ -397,11 +411,10 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1"
 **Pendiente**
 - [ ] Probar la tienda de punta a punta contra el backend real
 - [ ] Sumar el frontend a `docker-compose` y desplegar en un servidor
-- [ ] Cerrar `GET /api/clients/find/{id}/for-sale` (público, devuelve nombre, teléfono y dirección por id) y acotar el carrito, que hoy tiene CRUD público: cualquiera puede modificar el carrito de otro si adivina el id
 - [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
 - [ ] Terminar el Circuit Breaker (configuración en `application.yaml`, fallbacks que respondan 503 en vez de datos vacíos) y aplicarlo en `sale-service`
-- [ ] Integrar `config-server` (el módulo existe, pero los servicios todavía no lo usan)
+- [ ] Terminar de integrar `config-server`: hoy solo lo usa `client-service`
 - [ ] Unificar el formato de error y el nombre de la base de ventas
 - [ ] Bean Validation (`@Valid`) en los request DTO
 - [ ] Tests de `cart-service` y `sale-service`
@@ -420,8 +433,8 @@ Bruno-Negro/
 ├── product-service/    Productos y categorías
 ├── cart-service/       Carritos y cálculo de precios
 ├── sale-service/       Ventas
-├── config-server/      Servidor de configuración (sin integrar)
-├── config-data/        Archivos que serviría config-server
+├── config-server/      Servidor de configuración (integrado solo en client-service)
+├── config-data/        Archivos que sirve config-server
 ├── frontend/           Tienda web (React + Vite)
 └── docker-compose.yml
 ```

@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router';
 
 // Estado de pantalla completa: vacío, error o resultado.
 export function Message({ title, children, alert }) {
@@ -17,16 +16,6 @@ export function ProductPhoto({ src, alt = '' }) {
   const [failed, setFailed] = useState(null);
   if (!src || failed === src) return <span className="photo photo-missing">Sin foto</span>;
   return <img className="photo" src={src} alt={alt} width="600" height="450" loading="lazy" onError={() => setFailed(src)} />;
-}
-
-export function NeedsLogin({ title }) {
-  const { pathname } = useLocation();
-  return (
-    <Message title={title}>
-      <p>Ingresá a tu cuenta para continuar.</p>
-      <Link className="button" to="/ingresar" state={{ from: pathname }}>Ingresar</Link>
-    </Message>
-  );
 }
 
 const PATHS = {

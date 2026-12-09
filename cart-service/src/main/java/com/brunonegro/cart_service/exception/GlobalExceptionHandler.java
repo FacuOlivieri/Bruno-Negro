@@ -4,6 +4,7 @@ import feign.FeignException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -39,6 +40,20 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ServiceUnavailableException.class)
     public ResponseEntity<ErrorResponse> handleServiceUnavailable(ServiceUnavailableException e, HttpServletRequest request) {
         return build(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage(), request);
+    }
+
+    ///////////////////////////////// 401 / 403 //////////////////////////////
+
+    //client-service o product-service rechazaron el token reenviado: se responde lo mismo, no un 502
+    @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
+    public ResponseEntity<ErrorResponse> handleFeignAuth(FeignException e, HttpServletRequest request) {
+        return build(HttpStatus.valueOf(e.status()), "Access denied", request);
+    }
+
+    //Lo resuelve Spring Security (401 o 403); sin esto el handler de abajo lo convertiria en un 500
+    @ExceptionHandler(AccessDeniedException.class)
+    public void handleAccessDenied(AccessDeniedException exception) {
+        throw exception;
     }
 
     ///////////////////////////////// 502 / 500 //////////////////////////////

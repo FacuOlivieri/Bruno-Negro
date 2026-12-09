@@ -32,8 +32,9 @@ public class SaleController {
         return saleService.findById(id);
     }
 
+    // cart-service decides whose cart it is: the forwarded token only reads (and empties) the caller's own cart
     @PostMapping("/create")
-    @PreAuthorize("permitAll()")
+    @PreAuthorize("isAuthenticated()")
     @ResponseStatus(HttpStatus.CREATED)
     public SaleDTO create(@RequestParam Long idCarrito) {
         return saleService.save(idCarrito);

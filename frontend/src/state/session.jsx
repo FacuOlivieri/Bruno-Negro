@@ -8,7 +8,9 @@ const listeners = new Set();
 
 function readClient() {
   try {
-    return JSON.parse(localStorage.getItem(KEY));
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    // Una sesión guardada antes de que existiera el token ya no sirve: el carrito y la compra lo exigen.
+    return saved?.token ? saved : null;
   } catch {
     return null;
   }

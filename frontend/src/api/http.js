@@ -13,9 +13,9 @@ export class ApiError extends Error {
 
 export async function request(path, { method = 'GET', body } = {}) {
   // Los tokens van solo donde hacen falta: un token vencido hace que el servicio responda 401
-  // incluso en rutas públicas. Admin: escrituras de product-service. Cliente: ver y editar su cuenta.
+  // incluso en rutas públicas. Admin: escrituras de product-service. Cliente: su cuenta, su carrito y la compra.
   const admin = method !== 'GET' && path.startsWith('/product-service');
-  const own = /^\/client-service\/api\/clients\/(find|update)\/\d+$/.test(path);
+  const own = /^\/(client-service\/api\/clients\/(find|update)\/\d+$|cart-service\/|sale-service\/)/.test(path);
   const token = admin ? getAdminToken() : own ? getClientToken() : null;
   // Con FormData el navegador arma solo el Content-Type (lleva el separador del multipart).
   const headers = {

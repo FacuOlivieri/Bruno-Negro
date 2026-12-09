@@ -66,6 +66,15 @@ public class CartService implements ICartService {
     }
 
 
+    //Lo usa @PreAuthorize en el controller. Un carrito inexistente no es de nadie: 403, sin revelar que ids existen
+    @Override
+    public boolean isOwner(Long idCart, String username) {
+        return cartRepository.findById(idCart)
+                .map(cart -> ("client-" + cart.getIdUser()).equals(username))
+                .orElse(false);
+    }
+
+
     ///////////////////////////////// CREATE //////////////////////////////
 
     @Override
@@ -223,6 +232,10 @@ public class CartService implements ICartService {
 
     //////////////////////// Fallback Method para Circuit Breaker
     private CartDTO fallbackCartDTO (Long idCart, CartProductRequestDTO productRequest, Throwable throwable) {
+        //Un 401/403 no es una caida del servicio: no se disfraza de carrito vacio
+        if (throwable instanceof FeignException.Unauthorized || throwable instanceof FeignException.Forbidden) {
+            throw (FeignException) throwable;
+        }
         return CartDTO.builder()
                 .idCart(0L)
                 .idUser(0L)

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate, useLocation } from 'react-router';
 import { createSale } from '../api/carts';
 import { useSession } from '../state/session';
 import { useCart } from '../state/cart';
 import { money } from '../lib/price';
-import { Loading, Message, NeedsLogin } from '../components/ui';
+import { Loading, Message } from '../components/ui';
 
 export default function Checkout() {
   const { client } = useSession();
+  const { pathname } = useLocation();
   const { cart, status, busy, reload } = useCart();
   const [sale, setSale] = useState(null);
   const [sending, setSending] = useState(false);
@@ -34,7 +35,7 @@ export default function Checkout() {
     }
   }
 
-  if (!client) return <NeedsLogin title="Confirmar pedido" />;
+  if (!client) return <Navigate to="/ingresar" replace state={{ from: pathname }} />;
 
   if (sale) {
     return (

@@ -64,6 +64,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/BN_carritos?createDatabaseIfNotExist=true&serverTimezone=UTC
       EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://eureka-server:8761/eureka
       DB_PASSWORD: ${DB_PASSWORD}
+      PRIVATE_SEC_KEY: ${PRIVATE_SEC_KEY:?Set PRIVATE_SEC_KEY in .env (openssl rand -base64 32)}
+      USER_SEC: ${USER_SEC:?Set USER_SEC in .env (token issuer, e.g. BRUNO-NEGRO-AUTH)}
     depends_on:
       mysql:
         condition: service_healthy
