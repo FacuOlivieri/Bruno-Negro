@@ -77,13 +77,11 @@ sequenceDiagram
     CA->>PR: ¿existe el producto?
     PR-->>CA: producto
     CA->>CA: guarda o suma la cantidad
-    loop por cada línea del carrito
-        CA->>PR: precio y nombre actuales
-        PR-->>CA: producto
-    end
+    CA->>PR: GET /find/ids?ids=... (todas las líneas en una llamada)
+    PR-->>CA: precio y nombre actuales de cada producto
     CA-->>GW: carrito con subtotales y total
     GW-->>U: 200
-    Note over CA,PR: Si algo falla (salvo 401 o 403), el fallback responde 200 con idCart 0
+    Note over CA,PR: Si product-service no responde (tras los reintentos o con el circuito abierto), 503
 ```
 
 ### Registrar una venta
@@ -103,6 +101,7 @@ sequenceDiagram
         SA->>CA: carrito con precios recalculados (token reenviado)
         Note over CA: 403 si el carrito es de otro
         CA-->>SA: líneas y total
+        Note over SA: 409 si alguna línea ya no está disponible
         SA->>SA: guarda la foto del carrito
         SA->>CL: datos del cliente
         CL-->>SA: nombre, teléfono y dirección
@@ -183,13 +182,13 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 - Si el commit de la venta falla, el carrito no se toca y el cliente no pierde nada.
 - Si `cart-service` falla después del commit, la venta ya está guardada; se loguea el error y no se revierte.
 
-**Validación de existencia entre servicios.** Crear un carrito valida contra `client-service` que el cliente exista, y cada producto del carrito se consulta en `product-service`.
+**Validación de existencia entre servicios.** Crear un carrito valida contra `client-service` que el cliente exista, y los productos del carrito se consultan en `product-service` con una sola llamada por lotes (`find/ids`).
 
 **Manejo de errores por servicio.** Cada uno tiene un `@RestControllerAdvice` que traduce las excepciones de dominio a respuestas JSON con su status. El formato todavía no es igual en todos.
 
 **Precios con descuentos encadenados.** `PricesHelper` aplica los tres descuentos del producto uno sobre el resultado del anterior y redondea a 2 decimales (`HALF_UP`).
 
-**Resiliencia.** `cart-service` protege sus llamadas a otros servicios con Circuit Breaker y Retry de Resilience4j. Limitación conocida: si falla agregar un producto, el fallback responde `200` con un carrito vacío (`idCart: 0`). El frontend lo trata como error; corregirlo en el backend está en el roadmap.
+**Resiliencia.** `cart-service` y `sale-service` protegen sus llamadas Feign con Circuit Breaker y Retry de Resilience4j. Cada llamada remota vive en un componente aparte (`validator/`), porque las anotaciones solo actúan a través del proxy de Spring. Si el otro servicio no responde, la respuesta es `503`, nunca datos vacíos; un `401` o `403` pasa tal cual. Solo se reintentan fallas de red y `503`, nunca un `4xx` ni una escritura. Los errores del usuario (producto, carrito o cliente inexistente, cantidad inválida) no abren el circuito. Feign corta a los 2 s para conectar y a los 3 s para leer.
 
 **Seguridad: JWT, BCrypt y `@PreAuthorize`.** Dos servicios emiten tokens y cuatro los verifican con la misma clave (`PRIVATE_SEC_KEY`) y el mismo emisor (`USER_SEC`):
 
@@ -328,6 +327,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/products/find/all` | público | Lista de productos |
 | GET | `/api/products/find/{id}` | público | Producto por id |
+| GET | `/api/products/find/ids?ids=1,2,3` | público | Varios productos en una llamada (la usa `cart-service`); los ids inexistentes no vuelven |
 | GET | `/api/products/find/code?code=` | público | Producto por código |
 | GET | `/api/products/find/filter?brand=&category=` | público | Filtro por marca y categoría |
 | GET | `/api/products/find/category?category=` | público | Productos por categoría |
@@ -350,7 +350,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/carts/find/all` | ADMIN | Todos los carritos, con precios recalculados |
 | GET | `/api/carts/find/{id}` | ADMIN o dueño | Carrito por id |
-| GET | `/api/carts/find/user?idUser=` | ADMIN o dueño | Carrito de un cliente |
+| GET | `/api/carts/find/user?idUser=` | ADMIN o dueño | Carrito de un cliente (si un producto ya no existe, su línea vuelve con `available: false`, sin precio, y se quita con `delete/{idCart}/product/{idProduct}`) |
 | POST | `/api/carts/create` | ADMIN o dueño | Crear carrito (valida que el cliente exista) |
 | PUT | `/api/carts/add/{idCart}` | ADMIN o dueño | Agregar producto o sumar cantidad |
 | DELETE | `/api/carts/delete/{idCart}/product/{idProduct}` | ADMIN o dueño | Quitar un producto |
@@ -363,7 +363,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/sales/find/all` | ADMIN | Todas las ventas |
 | GET | `/api/sales/find/{id}` | ADMIN | Venta por id |
-| POST | `/api/sales/create?idCarrito=` | token (ADMIN o dueño del carrito) | Registrar venta desde un carrito (falla si está vacío) |
+| POST | `/api/sales/create?idCarrito=` | token (ADMIN o dueño del carrito) | Registrar venta desde un carrito (`400` si está vacío, `409` si tiene productos que ya no están disponibles) |
 | PUT | `/api/sales/update/{idSale}` | ADMIN | Recalcular la venta desde un carrito |
 | DELETE | `/api/sales/delete/{idSale}` | ADMIN | Eliminar |
 
@@ -411,7 +411,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 - [x] CRUD de clientes, productos, categorías, carritos y ventas
 - [x] Manejo global de excepciones en cada servicio
 - [x] Venta con foto del carrito y vaciado post-commit
-- [x] Circuit Breaker y Retry en `cart-service` (primera versión)
+- [x] Circuit Breaker y Retry en `cart-service` y `sale-service`: configurados en `application.yaml`, `503` si el otro servicio cae y una sola llamada a `product-service` por carrito
 - [x] Tests unitarios de `product-service`
 - [x] Tienda en React: catálogo, producto, registro e ingreso, carrito y confirmación
 - [x] `auth-service`: login con JWT y BCrypt, usuarios, roles y permisos, y cadena de filtros stateless
@@ -428,7 +428,6 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$MINE"
 - [ ] Desplegar en un servidor, con HTTPS
 - [ ] Seguridad: límite de intentos en el login, renovar el token sin volver a ingresar, largo mínimo para `PRIVATE_SEC_KEY` y `ADMIN_PASSWORD`
 - [ ] Endpoints para crear usuarios, roles y permisos en `auth-service`
-- [ ] Terminar el Circuit Breaker (configuración en `application.yaml`, fallbacks que respondan 503 en vez de datos vacíos) y aplicarlo en `sale-service`
 - [ ] Terminar de integrar `config-server`: hoy solo lo usa `client-service`
 - [ ] Unificar el formato de error y el nombre de la base de ventas
 - [ ] Bean Validation (`@Valid`) en los request DTO

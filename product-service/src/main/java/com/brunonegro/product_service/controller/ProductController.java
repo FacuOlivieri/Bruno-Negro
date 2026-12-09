@@ -34,6 +34,15 @@ public class ProductController {
         return productService.findById(id);
     }
 
+    //Varios productos en una sola llamada (la usa cart-service). Los ids que no existen no vuelven
+    //"/find/ids" es literal, asi que Spring lo prefiere antes que "/find/{id}"
+    @GetMapping("/find/ids")
+    @PreAuthorize("permitAll()")
+    @ResponseStatus(HttpStatus.OK)
+    public List<ProductDTO> findAllByIds(@RequestParam List<Integer> ids) {
+        return productService.findAllByIds(ids);
+    }
+
     @GetMapping("/find/code")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)

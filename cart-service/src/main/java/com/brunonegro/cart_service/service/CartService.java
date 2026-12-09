@@ -10,17 +10,15 @@ import com.brunonegro.cart_service.mapper.ProductDetailMapper;
 import com.brunonegro.cart_service.model.Cart;
 import com.brunonegro.cart_service.model.ProductDetail;
 import com.brunonegro.cart_service.repository.ICartRepository;
-import com.brunonegro.cart_service.repository.IProductAPI;
 import com.brunonegro.cart_service.validator.ClientValidator;
-import feign.FeignException;
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
-import io.github.resilience4j.retry.annotation.Retry;
+import com.brunonegro.cart_service.validator.ProductValidator;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class CartService implements ICartService {
@@ -29,7 +27,7 @@ public class CartService implements ICartService {
     private ICartRepository cartRepository;
 
     @Autowired
-    private IProductAPI productAPI;
+    private ProductValidator productValidator;
 
     @Autowired
     private ClientValidator clientValidator;
@@ -116,14 +114,13 @@ public class CartService implements ICartService {
     ///////////////////////////////// PUT //////////////////////////////
 
     //Agrega un producto al carrito, o le suma cantidad si ya estaba, y devuelve el carrito recalculado
+    //Sin @Retry aca: no se reintenta una escritura. La proteccion vive en ProductValidator
     @Override
     @Transactional
-    @CircuitBreaker(name = "product-service", fallbackMethod = "fallbackCartDTO")
-    @Retry(name = "product-service")
     public CartDTO addProductToCart(Long idCart, CartProductRequestDTO productRequest) {
         validateQuantity(productRequest.getQuantity());
         Cart clientCart = findEntityOrThrow(idCart);
-        findProductOrThrow(productRequest.getIdProduct()); //validamos que exista en product-service
+        productValidator.findOrThrow(productRequest.getIdProduct()); //validamos que exista en product-service
 
         ProductDetail existingDetail = findDetailByProduct(clientCart, productRequest.getIdProduct());
 
@@ -160,24 +157,30 @@ public class CartService implements ICartService {
 
     ///////////////////////////////// Recalculo (nombre, subtotal y total) //////////////////////////////
 
-    //Arma el CartDTO pidiendo nombre y precio actual de cada producto al product-service
+    //Arma el CartDTO con el nombre y precio actual de cada producto: UNA sola llamada al product-service
     private CartDTO recalculate(Cart cart) {
+        List<Long> ids = cart.getProductList().stream()
+                .map(ProductDetail::getIdProduct)
+                .toList();
+        Map<Long, ProductDTO> productsById = productValidator.findAllByIds(ids);
+
         List<ProductDetailDTO> recalculatedList = new ArrayList<>();
 
         for (ProductDetail detail : cart.getProductList()) {
-            recalculatedList.add(recalculateDetail(detail));
+            ProductDTO product = productsById.get(detail.getIdProduct());
+
+            //El producto ya no existe en product-service: la linea queda como no disponible (el cliente la quita)
+            if (product == null) {
+                recalculatedList.add(ProductDetailMapper.toUnavailableDto(detail));
+                continue;
+            }
+
+            //Linea con el nombre y el subtotal del momento
+            double unitPrice = PricesHelper.calculatePriceWithDescount(product);
+            recalculatedList.add(ProductDetailMapper.toDto(detail, product, unitPrice));
         }
 
         return CartMapper.toDto(cart, recalculatedList);
-    }
-
-    //Convierte una linea del carrito en DTO con el nombre y el subtotal del momento
-
-
-    private ProductDetailDTO recalculateDetail(ProductDetail detail) {
-        ProductDTO product = findProductOrThrow(detail.getIdProduct());
-        double unitPrice = PricesHelper.calculatePriceWithDescount(product);
-        return ProductDetailMapper.toDto(detail, product, unitPrice);
     }
 
     //Renumera las lineas de 1 a N segun la posicion que quedaron en la lista
@@ -194,15 +197,6 @@ public class CartService implements ICartService {
     private Cart findEntityOrThrow(Long id) {
         return cartRepository.findById(id)
                 .orElseThrow(() -> new CartNotFoundException(id));
-    }
-
-    //Pide el producto al product-service; el 404 de Feign lo traducimos a ProductNotFoundException
-    private ProductDTO findProductOrThrow(Long idProduct) {
-        try {
-            return productAPI.findById(idProduct);
-        } catch (FeignException.NotFound e) {
-            throw new ProductNotFoundException(idProduct);
-        }
     }
 
     //Devuelve la linea del carrito de ese producto, o null si el producto no esta cargado
@@ -228,23 +222,5 @@ public class CartService implements ICartService {
                 .cart(cart)
                 .build();
     }
-
-
-    //////////////////////// Fallback Method para Circuit Breaker
-    private CartDTO fallbackCartDTO (Long idCart, CartProductRequestDTO productRequest, Throwable throwable) {
-        //Un 401/403 no es una caida del servicio: no se disfraza de carrito vacio
-        if (throwable instanceof FeignException.Unauthorized || throwable instanceof FeignException.Forbidden) {
-            throw (FeignException) throwable;
-        }
-        return CartDTO.builder()
-                .idCart(0L)
-                .idUser(0L)
-                .productList(new ArrayList<>())
-                .total(0.0)
-                .build();
-
-    }
-
-
 
 }

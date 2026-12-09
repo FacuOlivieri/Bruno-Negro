@@ -58,6 +58,9 @@ export default function Cart() {
     );
   }
 
+  // Si un producto dejó de existir, su línea sigue acá hasta que el cliente la quite y no se puede comprar.
+  const hasUnavailable = cart.productList.some((line) => !line.available);
+
   return (
     <div className="page">
       <h1>Tu carrito</h1>
@@ -65,6 +68,18 @@ export default function Cart() {
       <ul className="lines">
         {cart.productList.map((line) => {
           const product = products.find((p) => p.idProduct === line.idProduct);
+          if (!line.available) {
+            return (
+              <li key={line.idProduct} className="line unavailable">
+                <ProductPhoto src={product?.imageUrl} />
+                <p>Ya no está disponible</p>
+                <button type="button" className="link" disabled={busy} aria-label={`Quitar el producto ${line.idProduct}, que ya no está disponible`}
+                  onClick={() => run(() => remove(line.idProduct))}>
+                  Quitar
+                </button>
+              </li>
+            );
+          }
           return (
             <li key={line.idProduct} className="line">
               <ProductPhoto src={product?.imageUrl} />
@@ -91,7 +106,14 @@ export default function Cart() {
           Vaciar carrito
         </button>
         <p className="total" role="status">Total <strong>{money(cart.total)}</strong></p>
-        <Link className="button" to="/confirmar">Continuar</Link>
+        {hasUnavailable ? (
+          <>
+            <p className="hint" id="unavailable-note">Quitá los productos que ya no están disponibles para continuar.</p>
+            <button type="button" className="button" disabled aria-describedby="unavailable-note">Continuar</button>
+          </>
+        ) : (
+          <Link className="button" to="/confirmar">Continuar</Link>
+        )}
       </div>
     </div>
   );

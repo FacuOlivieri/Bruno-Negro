@@ -1,18 +1,17 @@
 package com.brunonegro.sale_service.service;
 
 import com.brunonegro.sale_service.dto.CartDTO;
-import com.brunonegro.sale_service.dto.ClientForSaleResponseDTO;
 import com.brunonegro.sale_service.dto.ProductDetailDTO;
 import com.brunonegro.sale_service.dto.SaleDTO;
-import com.brunonegro.sale_service.exception.CartNotFoundException;
-import com.brunonegro.sale_service.exception.ClientNotFoundException;
 import com.brunonegro.sale_service.exception.EmptyCartException;
 import com.brunonegro.sale_service.exception.SaleNotFoundException;
+import com.brunonegro.sale_service.exception.UnavailableProductException;
 import com.brunonegro.sale_service.mapper.SaleMapper;
 import com.brunonegro.sale_service.model.Sale;
 import com.brunonegro.sale_service.repository.ICartAPI;
-import com.brunonegro.sale_service.repository.IClientAPI;
 import com.brunonegro.sale_service.repository.ISaleRepository;
+import com.brunonegro.sale_service.validator.CartValidator;
+import com.brunonegro.sale_service.validator.ClientValidator;
 import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,11 +32,15 @@ public class SaleService implements ISaleService {
     @Autowired
     private ISaleRepository saleRepository;
 
+    //Solo para vaciar el carrito despues del commit (clearCartAfterCommit ya tolera la falla)
     @Autowired
     private ICartAPI cartAPI;
 
     @Autowired
-    private IClientAPI clientAPI;
+    private CartValidator cartValidator;
+
+    @Autowired
+    private ClientValidator clientValidator;
 
     ////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -48,7 +51,7 @@ public class SaleService implements ISaleService {
         Sale foundSale = saleRepository.findById(id)
                 .orElseThrow(() -> new SaleNotFoundException("No se encuentra la venta en la base de datos"));
 
-        return SaleMapper.toDto(foundSale, findClientOrThrow(foundSale.getIdClient()));
+        return SaleMapper.toDto(foundSale, clientValidator.findOrThrow(foundSale.getIdClient()));
     }
 
 
@@ -64,7 +67,7 @@ public class SaleService implements ISaleService {
         List<SaleDTO> salesDTOS = new ArrayList<>();
 
         for (Sale sale : sales) {
-            salesDTOS.add(SaleMapper.toDto(sale, findClientOrThrow(sale.getIdClient())));
+            salesDTOS.add(SaleMapper.toDto(sale, clientValidator.findOrThrow(sale.getIdClient())));
         }
 
         return salesDTOS;
@@ -73,8 +76,9 @@ public class SaleService implements ISaleService {
     @Override
     @Transactional
     public SaleDTO save(Long idCart) {
-        CartDTO foundCart = findCartOrThrow(idCart);
+        CartDTO foundCart = cartValidator.findOrThrow(idCart);
         validateNotEmpty(foundCart, idCart);
+        validateAllAvailable(foundCart);
 
         Sale sale = new Sale();
         sale.setIdCart(idCart);
@@ -86,7 +90,7 @@ public class SaleService implements ISaleService {
 
         clearCartAfterCommit(idCart);
 
-        return SaleMapper.toDto(savedSale, findClientOrThrow(savedSale.getIdClient()));
+        return SaleMapper.toDto(savedSale, clientValidator.findOrThrow(savedSale.getIdClient()));
     }
 
 
@@ -106,8 +110,9 @@ public class SaleService implements ISaleService {
         Sale saleToUpdate = saleRepository.findById(idSale)
                 .orElseThrow(() -> new SaleNotFoundException("No se encuentra la venta en la base de datos"));
 
-        CartDTO foundCart = findCartOrThrow(sale.getIdCart());
+        CartDTO foundCart = cartValidator.findOrThrow(sale.getIdCart());
         validateNotEmpty(foundCart, sale.getIdCart());
+        validateAllAvailable(foundCart);
 
         if (sale.getSaleDate() != null) {
             saleToUpdate.setSaleDate(sale.getSaleDate());
@@ -117,7 +122,7 @@ public class SaleService implements ISaleService {
 
         Sale updatedSale = saleRepository.save(saleToUpdate);
 
-        return SaleMapper.toDto(updatedSale, findClientOrThrow(updatedSale.getIdClient()));
+        return SaleMapper.toDto(updatedSale, clientValidator.findOrThrow(updatedSale.getIdClient()));
     }
 
 
@@ -127,6 +132,13 @@ public class SaleService implements ISaleService {
     private void validateNotEmpty(CartDTO cart, Long idCart) {
         if (cart.getProductList() == null || cart.getProductList().isEmpty()) {
             throw new EmptyCartException(idCart);
+        }
+    }
+
+    //Corta si alguna linea es de un producto que ya no existe: el cliente tiene que quitarla del carrito
+    private void validateAllAvailable(CartDTO cart) {
+        if (cart.getProductList().stream().anyMatch(line -> !line.isAvailable())) {
+            throw new UnavailableProductException();
         }
     }
 
@@ -163,25 +175,5 @@ public class SaleService implements ISaleService {
             }
         });
     }
-
-
-    ////////////////////////////////  Traduccion de fallas remotas  ////////////////////////////////
-
-    private CartDTO findCartOrThrow(Long idCart) {
-        try {
-            return cartAPI.findById(idCart);
-        } catch (FeignException.NotFound e) {
-            throw new CartNotFoundException(idCart);
-        }
-    }
-
-    private ClientForSaleResponseDTO findClientOrThrow(Long idClient) {
-        try {
-            return clientAPI.findForSaleById(idClient);
-        } catch (FeignException.NotFound e) {
-            throw new ClientNotFoundException(idClient);
-        }
-    }
-
 
 }

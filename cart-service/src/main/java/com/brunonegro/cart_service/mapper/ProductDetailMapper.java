@@ -26,6 +26,17 @@ public class ProductDetailMapper {
         dto.setProductName(product.getProductName());
         dto.setUnitPrice(unitPrice);
         dto.setSubtotal(PricesHelper.calculateSubtotal(unitPrice, productDetail.getProductQuantity()));
+        dto.setAvailable(true);
+        return dto;
+    }
+
+    //Linea de un producto que ya no existe en el product-service: sin precio, para que no sume al total
+    public static ProductDetailDTO toUnavailableDto(ProductDetail productDetail) {
+        ProductDetailDTO dto = toDto(productDetail);
+        dto.setProductName("Producto no disponible");
+        dto.setUnitPrice(0);
+        dto.setSubtotal(0);
+        dto.setAvailable(false);
         return dto;
     }
 

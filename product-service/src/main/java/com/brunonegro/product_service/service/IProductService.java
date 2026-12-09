@@ -12,6 +12,8 @@ public interface IProductService {
 
     ProductDTO findById(int id) throws Exception;
 
+    List<ProductDTO> findAllByIds(List<Integer> ids);
+
     ProductDTO findByCode(String code);
 
     List<ProductDTO> findAllByCategory(String category);
