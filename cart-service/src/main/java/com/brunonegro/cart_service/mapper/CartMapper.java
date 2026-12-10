@@ -1,5 +1,6 @@
 package com.brunonegro.cart_service.mapper;
 
+import java.math.BigDecimal;
 import com.brunonegro.cart_service.dto.*;
 import com.brunonegro.cart_service.model.Cart;
 import com.brunonegro.cart_service.helper.PricesHelper;
@@ -31,7 +32,7 @@ public final class CartMapper {
             return null;
         }
 
-        double total = PricesHelper.calculateTotal(productList);
+        BigDecimal total = PricesHelper.calculateTotal(productList);
 
         return CartDTO.builder()
                 .idCart(cart.getIdCart())

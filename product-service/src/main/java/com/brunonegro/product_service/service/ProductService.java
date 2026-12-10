@@ -140,9 +140,9 @@ public class ProductService implements IProductService {
 
         List<Product> products = findBulkTargets(request.getIdCategory(), request.getBrand());
         for (Product product : products) {
-            double newPrice = adjustPrice(product.getUnitPrice(), percentage);
+            BigDecimal newPrice = adjustPrice(product.getUnitPrice(), percentage);
             //Una rebaja muy grande puede redondear a 0: se rechaza todo el cambio
-            if (newPrice <= 0) {
+            if (newPrice.signum() <= 0) {
                 throw new InvalidBulkUpdateException("El producto " + product.getCode() + " quedaria sin precio");
             }
             product.setUnitPrice(newPrice);
@@ -175,10 +175,9 @@ public class ProductService implements IProductService {
     }
 
     //Precio de lista nuevo: aplica el porcentaje (positivo sube, negativo baja) y redondea a 2 decimales HALF_UP
-    private double adjustPrice(double price, double percentage) {
-        return BigDecimal.valueOf(price * (1 + percentage / 100))
-                .setScale(2, RoundingMode.HALF_UP)
-                .doubleValue();
+    private BigDecimal adjustPrice(BigDecimal price, double percentage) {
+        BigDecimal factor = BigDecimal.ONE.add(BigDecimal.valueOf(percentage).movePointLeft(2));
+        return price.multiply(factor).setScale(2, RoundingMode.HALF_UP);
     }
 
     //null significa "no tocar"; la comparacion negada tambien rechaza NaN

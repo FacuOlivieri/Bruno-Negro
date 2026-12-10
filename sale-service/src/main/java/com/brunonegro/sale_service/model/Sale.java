@@ -1,6 +1,7 @@
 package com.brunonegro.sale_service.model;
 
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -24,7 +25,8 @@ public class Sale {
     private Long idCart;
     //Null si compro un invitado
     private Long IdClient;
-    private double totalPrice;
+    @Column(precision = 15, scale = 2, nullable = false)
+    private BigDecimal totalPrice;
 
     //Foto del comprador al momento de la venta. Null en las ventas viejas, que no guardaban contacto
     private String firstName;

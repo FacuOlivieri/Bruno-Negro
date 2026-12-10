@@ -1,5 +1,6 @@
 package com.brunonegro.product_service.dto;
 
+import java.math.BigDecimal;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,7 +16,7 @@ public class ProductDTO {
     private String code;
     private String productName;
     private String description;
-    private double unitPrice;
+    private BigDecimal unitPrice;
     private CategoryDTO category;
     private String imageUrl;
     private String brand;

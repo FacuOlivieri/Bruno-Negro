@@ -15,8 +15,8 @@ public final class PricesHelper {
     }
 
     //Precio unitario final: los tres descuentos encadenados, cada uno sobre lo que quedo del anterior
-    public static double calculatePriceWithDescount(ProductDTO product) {
-        double price = product.getUnitPrice();
+    public static BigDecimal calculatePriceWithDescount(ProductDTO product) {
+        BigDecimal price = product.getUnitPrice();
 
         price = applyDescount(price, product.getFirstDescount());
         price = applyDescount(price, product.getSecondDescount());
@@ -26,32 +26,32 @@ public final class PricesHelper {
     }
 
     //Descuenta un porcentaje del precio; si el descuento no es valido devuelve el precio intacto
-    private static double applyDescount(double price, float descount) {
+    private static BigDecimal applyDescount(BigDecimal price, float descount) {
         if (descount <= 0 || descount > 100) {
             return price;
         }
-        return price * (1 - descount / 100);
+        //Float.toString da el porcentaje tal como se cargo; pasar por binario meteria centavos de error
+        BigDecimal rate = new BigDecimal(Float.toString(descount)).movePointLeft(2);
+        return price.multiply(BigDecimal.ONE.subtract(rate));
     }
 
     //Subtotal de una linea: precio unitario final por cantidad
-    public static double calculateSubtotal(double unitPrice, int quantity) {
-        return round(unitPrice * quantity);
+    public static BigDecimal calculateSubtotal(BigDecimal unitPrice, int quantity) {
+        return round(unitPrice.multiply(BigDecimal.valueOf(quantity)));
     }
 
     //Total del carrito: suma de los subtotales de todas las lineas
-    public static double calculateTotal(List<ProductDetailDTO> productList) {
-        double total = productList.stream()
-                .mapToDouble(ProductDetailDTO::getSubtotal)
-                .sum();
+    public static BigDecimal calculateTotal(List<ProductDetailDTO> productList) {
+        BigDecimal total = productList.stream()
+                .map(ProductDetailDTO::getSubtotal)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         return round(total);
     }
 
     //Redondea un importe a 2 decimales (HALF_UP, o sea 0.005 sube a 0.01)
-    public static double round(double amount) {
-        return BigDecimal.valueOf(amount)
-                .setScale(PRICE_SCALE, RoundingMode.HALF_UP)
-                .doubleValue();
+    public static BigDecimal round(BigDecimal amount) {
+        return amount.setScale(PRICE_SCALE, RoundingMode.HALF_UP);
     }
 
 }
