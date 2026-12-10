@@ -267,7 +267,12 @@ main { flex: 1 0 auto; }
 .admin-table th:nth-child(4), .admin-table td:nth-child(4) { text-align: right; }
 /* Ventas: un tbody por venta (fila de datos + fila con el detalle desplegable) */
 .sales-table { margin-top: 0.5rem; }
-.sales-table > tbody > tr > :is(th, td):not(.num) { text-align: left; }
+/* La cabecera se alinea igual que sus datos: todo a la izquierda salvo el total. */
+.sales-table > thead th:not(:last-child), .sales-table > tbody > tr > :is(th, td):not(.num) { text-align: left; }
+/* Columnas cortas con ancho fijo: el espacio sobrante es del comprador. */
+.sales-table > thead th:nth-child(1) { width: 6rem; }
+.sales-table > thead th:nth-child(2) { width: 9rem; }
+.sales-table > thead th:nth-child(4) { width: 11rem; }
 .sales-table > tbody > tr > th { font: 700 1.15rem var(--head); color: var(--blue); }
 .sales-table > tbody > tr:first-child > * { border-bottom: 0; padding-bottom: 0.25rem; }
 .sales-table .num { white-space: nowrap; }
