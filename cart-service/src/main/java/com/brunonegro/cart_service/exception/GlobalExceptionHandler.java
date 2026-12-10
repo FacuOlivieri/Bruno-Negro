@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -55,6 +56,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({FeignException.Unauthorized.class, FeignException.Forbidden.class})
     public ResponseEntity<ErrorResponse> handleFeignAuth(FeignException e, HttpServletRequest request) {
         return build(HttpStatus.valueOf(e.status()), "Access denied", request);
+    }
+
+    //Sin esto, una ruta inexistente (ej: /v3/api-docs con Swagger apagado) cae en el handler generico y sale como 500
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException exception, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "La ruta solicitada no existe", request);
     }
 
     //Lo resuelve Spring Security (401 o 403); sin esto el handler de abajo lo convertiria en un 500

@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -90,6 +91,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(FeignException.class)
     public ResponseEntity<ErrorHandler> handleFeign(FeignException exception, HttpServletRequest request) {
         return build(HttpStatus.BAD_GATEWAY, "Downstream service is unavailable");
+    }
+
+    //Sin esto, una ruta inexistente (ej: /v3/api-docs con Swagger apagado) cae en el handler generico y sale como 500
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorHandler> handleNoResource(NoResourceFoundException exception, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, "La ruta solicitada no existe");
     }
 
     //Lo resuelve Spring Security (401 o 403); sin esto el handler de abajo lo convertiria en un 500

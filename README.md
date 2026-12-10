@@ -552,6 +552,32 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$JSON" -H "$MI
   -d '{"firstName":"Ana","surname":"Perez","email":"ana@mail.com","cellPhone":"111","address":"Calle 1"}'
 ```
 
+## Documentación de la API (Swagger)
+
+Una sola pantalla en el gateway lista las operaciones de los cinco servicios, qué hace cada una y qué responde. **Viene apagada.**
+
+**Encenderla (con Docker):**
+
+```bash
+SWAGGER_ENABLED=true docker compose up -d --build
+```
+
+En PowerShell: `$env:SWAGGER_ENABLED="true"; docker compose up -d --build`. Sin Docker, definir `SWAGGER_ENABLED=true` en el gateway y en cada servicio antes de arrancarlos.
+
+Solo el valor exacto `true` la enciende; cualquier otro (o ninguno) la deja apagada.
+
+**Dirección con Docker:** <http://127.0.0.1:8085/swagger-ui.html> (ese puerto solo se abre en esta máquina). Sin Docker el gateway usa el puerto 80 y escucha en todas las interfaces: encendida, la ve cualquiera de la red. El servicio se elige en el menú de arriba a la derecha.
+
+**Probar una operación con candado:**
+
+1. Ingresar con *Ingresar como administrador* (menú *Ingreso del administrador*) o con *Ingresar a la cuenta* (menú *Clientes*).
+2. Copiar el `token` de la respuesta.
+3. Tocar **Authorize**, pegar solo el token (sin escribir `Bearer`) y confirmar. Si al cambiar de servicio aparece sin autorizar, volver a pegarlo.
+
+*Try it out* usa datos reales: crear, cambiar o borrar desde ahí modifica la base.
+
+> **En un servidor público tiene que quedar apagada.** Caddy reenvía `/gw/*` al gateway, así que si está encendida la documentación se puede ver desde internet. Para apagarla: quitar la variable (o poner `SWAGGER_ENABLED=false`) y volver a correr `docker compose up -d`.
+
 ## Estado y roadmap
 
 **Hecho**
@@ -586,7 +612,7 @@ curl -X POST "$API/sale-service/api/sales/create?idCarrito=1" -H "$JSON" -H "$MI
 - [ ] Tests de `cart-service` y `sale-service`
 - [ ] Rutas REST (`GET /carts`, `POST /carts`) en lugar de `/find/all` y `/create`
 - [ ] `BigDecimal` para importes en lugar de `double`
-- [ ] Documentación OpenAPI/Swagger
+- [x] Documentación OpenAPI/Swagger
 
 ## Estructura del repo
 

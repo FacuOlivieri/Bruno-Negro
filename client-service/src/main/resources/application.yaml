@@ -36,6 +36,18 @@ security:
 server:
   port: 8000
 
+# Documentación de la API: apagada salvo que se pida con SWAGGER_ENABLED=true
+# springdoc se enciende con cualquier valor que no sea "false" (0, no, vacío): solo "true" pasa por este mapa
+swagger:
+  switch:
+    "true": true
+springdoc:
+  api-docs:
+    enabled: ${swagger.switch.${SWAGGER_ENABLED:false}:false}
+  # Sin esto, cada @ExceptionHandler agregaría sus códigos a todos los endpoints
+  override-with-generic-response: false
+  default-produces-media-type: application/json
+
 ---
 # Va en un documento aparte para ganarle a lo que sirva config-server: el main de GitHub puede estar atrasado.
 eureka:

@@ -121,3 +121,15 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Pendiente: `frontend/src/lib/price.js` todavía imita al `float` viejo y la vista previa de precios puede diferir en centavos.
 
 **Para la próxima:** la plata va en `BigDecimal` desde la primera entidad; cambiar el tipo después obliga a migrar la base.
+
+## Documentación de la API con Swagger
+
+**Problema:** para saber qué operaciones había y qué respondían había que leer el código.
+
+**Solución:**
+- `springdoc-openapi` en cada servicio y una sola pantalla en el gateway, apagada salvo `SWAGGER_ENABLED=true`.
+- Cada servicio declara como servidor `/<servicio>`: así *Try it out* pasa por el gateway sin habilitar CORS.
+- `override-with-generic-response: false`: si no, cada `@ExceptionHandler` agrega sus códigos a todos los endpoints.
+- Apagar springdoc no alcanzaba para el 404: el handler genérico de carritos y ventas lo volvía 500, y el webjar de la pantalla se seguía sirviendo en `/webjars`.
+
+**Para la próxima:** probar también el estado apagado, no solo el encendido.
