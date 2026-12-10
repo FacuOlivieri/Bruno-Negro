@@ -13,7 +13,7 @@ export default function Header() {
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const inCatalog = pathname === '/';
+  const inCatalog = pathname === '/productos';
   const q = inCatalog ? params.get('q') || '' : '';
 
   // Escribir en el buscador lleva al catálogo; los filtros viven en la URL.
@@ -22,7 +22,7 @@ export default function Header() {
     if (value) next.set('q', value);
     else next.delete('q');
     next.delete('pagina');
-    navigate(`/?${next}`, { replace: inCatalog });
+    navigate(`/productos?${next}`, { replace: inCatalog });
   }
 
   return (

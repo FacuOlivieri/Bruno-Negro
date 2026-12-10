@@ -35,7 +35,17 @@ Las cookies de sesión llevan `Secure`: funcionan en `http://localhost` con Chro
 | `src/components/` | Cabecera, menú de categorías, piezas reutilizables |
 | `src/pages/` | Una pantalla por archivo |
 
-Orden sugerido para leer el código: `main.jsx` → `App.jsx` → `pages/Catalog.jsx` → `state/catalog.jsx` → `api/products.js`.
+Orden sugerido para leer el código: `main.jsx` → `App.jsx` → `pages/Home.jsx` (inicio, `/`) → `pages/Catalog.jsx` (catálogo, `/productos`) → `state/catalog.jsx` → `api/products.js`.
+
+## Cómo cambiar las fotos
+
+Las fotos de la portada están en `public/inicio/` y se describen en `src/lib/home.js` (ruta, texto alternativo, título, texto, botón y crédito de cada diapositiva).
+
+1. Copiá la foto nueva sobre `hero-1.jpg`, `hero-2.jpg` o `hero-3.jpg`. Medida recomendada: **1400×900 px**, JPG de hasta **300 KB**.
+2. En `src/lib/home.js` actualizá `alt` (qué se ve) y `credit` (el pie de la tienda muestra esos nombres y dice que son de Pexels: si la foto es tuya, ajustá `src/components/Footer.jsx`).
+3. Actualizá `public/inicio/CREDITOS.md`.
+
+La foto se recorta según la pantalla (en escritorio queda entre 3:2 y 16:9; en el celular, 2:1): dejá lo importante cerca del centro. Para sumar o quitar diapositivas, agregá o borrá elementos de `SLIDES`.
 
 ## Reglas que dependen del backend
 

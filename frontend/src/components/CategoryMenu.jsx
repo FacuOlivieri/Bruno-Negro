@@ -10,7 +10,7 @@ export default function CategoryMenu() {
   const { categories, status, reload } = useCatalog();
   const [params] = useSearchParams();
   const { pathname } = useLocation();
-  const selected = pathname === '/' ? params.get('categoria') : null;
+  const selected = pathname === '/productos' ? params.get('categoria') : null;
   const close = () => dialog.current.close();
 
   // Respaldo para navegadores sin closedby="any": un clic fuera del panel cae sobre el propio dialog.
@@ -45,9 +45,9 @@ export default function CategoryMenu() {
             <p>No pudimos cargar las categorías. <button type="button" className="link" onClick={reload}>Reintentar</button></p>
           )}
           <ul>
-            {item('/', 'Todos los productos', '#14212b', pathname === '/' && !selected)}
+            {item('/productos', 'Todos los productos', '#14212b', pathname === '/productos' && !selected)}
             {categories.map((c) => item(
-              `/?categoria=${c.idCategory}`, titleCase(c.name), categoryColor(c.idCategory),
+              `/productos?categoria=${c.idCategory}`, titleCase(c.name), categoryColor(c.idCategory),
               selected === String(c.idCategory),
             ))}
           </ul>

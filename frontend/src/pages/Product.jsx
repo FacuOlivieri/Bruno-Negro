@@ -32,7 +32,7 @@ function ProductDetail({ id }) {
 
   if (status === 'loading') return <Loading text="Cargando el producto…" />;
   if (status === 'missing') {
-    return <Message title="Ese producto no existe"><Link className="button" to="/">Ir al catálogo</Link></Message>;
+    return <Message title="Ese producto no existe"><Link className="button" to="/productos">Ir al catálogo</Link></Message>;
   }
   if (status === 'error') {
     return (
@@ -54,7 +54,7 @@ function ProductDetail({ id }) {
         <dl className="facts">
           {product.brand && <><dt>Marca</dt><dd>{product.brand}</dd></>}
           <dt>Categoría</dt>
-          <dd><Link to={`/?categoria=${idCategory}`}>{titleCase(name)}</Link></dd>
+          <dd><Link to={`/productos?categoria=${idCategory}`}>{titleCase(name)}</Link></dd>
         </dl>
         <p className="price large">{money(finalPrice(product))}{byMeter && <span> por metro</span>}</p>
         <div className="buy">

@@ -87,3 +87,14 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Cabeceras de seguridad en Caddy: CSP con `default-src 'self'` (la tienda no carga nada de afuera), `nosniff`, `frame-ancestors 'none'` y HSTS de una semana: uno largo no se puede deshacer.
 
 **Para la próxima:** pensar cada puerto y cada variable como si estuvieran en internet desde el primer día, y que lo débil falle fuerte al arrancar. Un límite por IP solo sirve si se sabe de dónde sale la IP.
+
+## Página de inicio separada del catálogo
+
+**Problema:** la tienda abría directo en la lista de productos: no había portada que dijera qué se vende, y con la base vacía se veía casi en blanco.
+
+**Solución:**
+- `/` es el inicio y el catálogo pasa a `/productos`. Los enlaces viejos (`/?q=…`, `/?categoria=…`) redirigen con la misma consulta.
+- El carrusel usa `scroll-snap` y botones, sin librería. La portada no depende de la API; el resto se arma solo con los datos del catálogo.
+- Las fotos y sus textos viven en un único módulo (`src/lib/home.js`) para cambiarlas sin tocar componentes.
+
+**Para la próxima:** definir la ruta del inicio desde el principio; moverla después obliga a revisar cada enlace a `/`.

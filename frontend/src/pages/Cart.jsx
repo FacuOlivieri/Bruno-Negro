@@ -49,7 +49,7 @@ export default function Cart() {
     return (
       <Message title="Tu carrito está vacío">
         {alert}
-        <Link className="button" to="/">Ver el catálogo</Link>
+        <Link className="button" to="/productos">Ver el catálogo</Link>
       </Message>
     );
   }
