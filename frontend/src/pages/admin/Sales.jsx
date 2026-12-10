@@ -9,6 +9,11 @@ const NO_BUYER = 'Sin datos del comprador';
 // Las ventas anteriores a guardar al comprador llegan con sus campos en null: no es un error.
 const buyerName = (buyer) => [buyer?.firstName, buyer?.surname].filter(Boolean).join(' ') || buyer?.email || NO_BUYER;
 const hasContact = (buyer) => Boolean(buyer && (buyer.email || buyer.cellPhone || buyer.address));
+// Las ventas anteriores a guardar el precio de lista no tienen ni precio ni descuentos.
+const listPrice = (line) => (line.listPrice == null ? '—' : money(line.listPrice));
+const discounts = (line) => (line.listPrice == null
+  ? '—'
+  : [line.firstDescount, line.secondDescount, line.thirdDescount].map((d) => `${d ?? 0}%`).join(' + '));
 
 export default function Sales() {
   const [state, setState] = useState({ status: 'loading', sales: [] });
@@ -86,6 +91,8 @@ export default function Sales() {
                         <tr>
                           <th scope="col">Producto</th>
                           <th scope="col">Cantidad</th>
+                          <th scope="col">Precio de lista</th>
+                          <th scope="col">Descuentos</th>
                           <th scope="col">Precio unitario</th>
                           <th scope="col">Subtotal</th>
                         </tr>
@@ -95,6 +102,8 @@ export default function Sales() {
                           <tr key={line.detailIndex}>
                             <td>{line.productName}</td>
                             <td data-label="Cantidad">{line.productQuantity}</td>
+                            <td data-label="Precio de lista">{listPrice(line)}</td>
+                            <td data-label="Descuentos">{discounts(line)}</td>
                             <td data-label="Precio unitario">{money(line.unitPrice)}</td>
                             <td data-label="Subtotal">{money(line.subtotal)}</td>
                           </tr>

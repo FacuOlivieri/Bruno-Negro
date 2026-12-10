@@ -12,6 +12,9 @@ const send = (path, method, body) => request(`${BASE}${path}`, { method, body })
 export const createProduct = (product) => send('/products/create', 'POST', product);
 export const updateProduct = (id, product) => send(`/products/update/${id}`, 'PUT', product);
 export const deleteProduct = (id) => send(`/products/delete/${id}`, 'DELETE');
+// Cambios masivos: target es { idCategory } o { brand }; responden cuántos productos cambiaron.
+export const updateBulkPrices = (target, percentage) => send('/products/bulk/prices', 'PUT', { ...target, percentage });
+export const updateBulkDiscounts = (target, discounts) => send('/products/bulk/discounts', 'PUT', { ...target, ...discounts });
 export const createCategory = (name) => send('/categories/create', 'POST', { name });
 export const updateCategory = (id, name) => send(`/categories/update/${id}`, 'PUT', { name });
 export const deleteCategory = (id) => send(`/categories/delete/${id}`, 'DELETE');

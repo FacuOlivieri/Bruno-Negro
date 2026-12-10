@@ -54,7 +54,28 @@ export function validateProduct(values, otherCodes = []) {
   return errors;
 }
 
-export const validateCategory = (name = '', otherNames = []) => {
+export function validateBulkPrice(target, percentage) {
+  const errors = {};
+  if (!target) errors.target = 'Elegí una categoría o una marca.';
+  const p = toNumber(percentage);
+  if (!(Number.isFinite(p) && p !== 0 && p > -100)) errors.percentage = 'Escribí un porcentaje distinto de 0 y mayor que -100.';
+  return errors;
+}
+
+// Un descuento vacío no se toca; 0 lo quita.
+export function validateBulkDiscounts(target, values) {
+  const errors = {};
+  if (!target) errors.target = 'Elegí una categoría o una marca.';
+  const filled = Object.entries(values).filter(([, text]) => text.trim() !== '');
+  if (filled.length === 0) errors.discounts = 'Cargá al menos un descuento.';
+  filled.forEach(([name, text]) => {
+    const d = toNumber(text);
+    if (!(d >= 0 && d <= 100)) errors[name] = 'Escribí un porcentaje entre 0 y 100.';
+  });
+  return errors;
+}
+
+export const validateCategory =(name = '', otherNames = []) => {
   if (!name.trim()) return 'Escribí el nombre de la categoría.';
   if (otherNames.includes(name.trim().toLowerCase())) return 'Ya existe una categoría con ese nombre.';
   return '';

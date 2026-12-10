@@ -21,6 +21,10 @@ public class SaleMapper {
                 .productQuantity(cartLine.getProductQuantity())
                 .unitPrice(cartLine.getUnitPrice())
                 .subtotal(cartLine.getSubtotal())
+                .listPrice(cartLine.getListPrice())
+                .firstDescount(cartLine.getFirstDescount())
+                .secondDescount(cartLine.getSecondDescount())
+                .thirdDescount(cartLine.getThirdDescount())
                 .sale(sale)
                 .build();
     }
@@ -33,6 +37,10 @@ public class SaleMapper {
                 .productQuantity(detail.getProductQuantity())
                 .unitPrice(detail.getUnitPrice())
                 .subtotal(detail.getSubtotal())
+                .listPrice(detail.getListPrice())
+                .firstDescount(detail.getFirstDescount())
+                .secondDescount(detail.getSecondDescount())
+                .thirdDescount(detail.getThirdDescount())
                 .build();
     }
 

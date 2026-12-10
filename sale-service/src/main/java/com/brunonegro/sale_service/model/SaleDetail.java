@@ -33,6 +33,12 @@ public class SaleDetail {
     @Column(nullable = false)
     private double subtotal;
 
+    //Sin nullable = false ni primitivos: las ventas anteriores no tienen estos datos
+    private Double listPrice;
+    private Float firstDescount;
+    private Float secondDescount;
+    private Float thirdDescount;
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "sale_id", nullable = false)
     private Sale sale;

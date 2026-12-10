@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 
 // <dialog> modal, como el menú de categorías: Escape y foco atrapado vienen del navegador.
 // Se monta solo mientras hay algo para confirmar.
-export default function ConfirmDialog({ title, children, confirmLabel, busy, error, onConfirm, onCancel }) {
+export default function ConfirmDialog({ title, children, confirmLabel, busyLabel = 'Eliminando…', busy, error, onConfirm, onCancel }) {
   const dialog = useRef(null);
   useEffect(() => { dialog.current.showModal(); }, []);
   return (
@@ -13,7 +13,7 @@ export default function ConfirmDialog({ title, children, confirmLabel, busy, err
       <div className="confirm-actions">
         <button type="button" className="button secondary" onClick={() => dialog.current.close()} disabled={busy}>Cancelar</button>
         <button type="button" className="button danger" onClick={onConfirm} disabled={busy}>
-          {busy ? 'Eliminando…' : confirmLabel}
+          {busy ? busyLabel : confirmLabel}
         </button>
       </div>
     </dialog>

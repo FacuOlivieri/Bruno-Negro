@@ -7,6 +7,7 @@ import Footer from './components/Footer';
 import AdminProducts from './pages/admin/Products';
 import AdminCategories from './pages/admin/Categories';
 import AdminSales from './pages/admin/Sales';
+import AdminPrices from './pages/admin/Prices';
 import ProductForm from './pages/admin/ProductForm';
 import { Message } from './components/ui';
 import Catalog from './pages/Catalog';
@@ -56,6 +57,7 @@ export default function App() {
             <Route path="/admin/productos/:id" element={<ProductForm />} />
             <Route path="/admin/categorias" element={<AdminCategories />} />
             <Route path="/admin/ventas" element={<AdminSales />} />
+            <Route path="/admin/precios" element={<AdminPrices />} />
           </Route>
           <Route path="/" element={<Start />} />
           <Route path="/productos" element={<Catalog />} />

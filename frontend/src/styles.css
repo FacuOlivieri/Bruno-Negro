@@ -306,6 +306,8 @@ legend { padding: 0 0.4rem; font: 700 1.1rem var(--head); }
 .category-count { color: var(--soft); }
 .category-list .row-actions { margin-left: auto; }
 .category-locked { color: var(--soft); }
+/* "Eliminar" y "Tiene productos" ocupan lo mismo, así "Renombrar" queda en la misma columna */
+.category-list .row-actions > :last-child { min-width: 9.5rem; text-align: center; }
 .category-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; flex: 1; }
 .category-edit input { flex: 1 1 12rem; }
 .category-edit .error { flex-basis: 100%; margin: 0; }

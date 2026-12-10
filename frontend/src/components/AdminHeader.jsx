@@ -11,6 +11,7 @@ export default function AdminHeader() {
       <nav className="admin-nav" aria-label="Administración">
         <NavLink to="/admin" end>Productos</NavLink>
         <NavLink to="/admin/categorias">Categorías</NavLink>
+        <NavLink to="/admin/precios">Precios</NavLink>
         <NavLink to="/admin/ventas">Ventas</NavLink>
       </nav>
       <span className="admin-exit">

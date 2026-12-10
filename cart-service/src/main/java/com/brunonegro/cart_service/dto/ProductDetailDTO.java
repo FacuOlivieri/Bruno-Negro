@@ -19,6 +19,12 @@ public class ProductDetailDTO {
     private double unitPrice;
     private double subtotal;
 
+    //Precio de lista y descuentos detras de unitPrice: sale-service los congela con la venta. null si el producto no existe
+    private Double listPrice;
+    private Float firstDescount;
+    private Float secondDescount;
+    private Float thirdDescount;
+
     //false si el producto ya no existe en el product-service: la linea sigue en el carrito pero no se cobra
     private boolean available;
 
