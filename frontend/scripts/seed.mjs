@@ -36,7 +36,7 @@ async function call(path, body) {
   });
   const data = await response.json().catch(() => null);
   if (body && (response.status === 401 || response.status === 403)) {
-    fail(`El servidor rechazó la escritura en ${path} (${response.status}): el usuario no tiene permiso de administrador o el token venció (dura 30 minutos).`);
+    fail(`El servidor rechazó la escritura en ${path} (${response.status}): el usuario no tiene permiso de administrador o el token venció (dura 2 horas).`);
   }
   if (!response.ok) {
     throw Object.assign(new Error(`${response.status} en ${path}: ${data?.mensaje || data?.message || ''}`), { status: response.status });

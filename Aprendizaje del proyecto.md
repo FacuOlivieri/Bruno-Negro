@@ -133,3 +133,15 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Apagar springdoc no alcanzaba para el 404: el handler genérico de carritos y ventas lo volvía 500, y el webjar de la pantalla se seguía sirviendo en `/webjars`.
 
 **Para la próxima:** probar también el estado apagado, no solo el encendido.
+
+## Integración continua
+
+**Problema:** los tests solo corrían a mano en la máquina de desarrollo, así que nada impedía mergear código roto.
+
+**Solución:**
+- Un workflow de GitHub Actions con un job por módulo Java (`matrix`) y otro para el frontend, con MySQL 8 como `service`.
+- Los secretos que exige el arranque se reemplazan por valores de relleno en el workflow.
+- `client-service` importa `configserver:` como obligatorio, y `SPRING_CLOUD_CONFIG_ENABLED=false` no alcanza (el import queda sin quien lo resuelva). El workflow levanta un servidor de mentira que responde una configuración vacía, sin tocar la configuración de producción.
+- `mvnw` commiteado desde Windows queda sin permiso de ejecución: el workflow hace `chmod +x`. Los finales de línea ya los fija `.gitattributes` (`eol=lf`).
+
+**Para la próxima:** armar la CI con el primer test, y probarla en un contenedor Linux sobre una copia limpia: en Windows no se ven los problemas de permisos.

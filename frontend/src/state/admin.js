@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 // (state/session.jsx). Es un store chico y no un Provider porque api/http.js lo consulta fuera de React.
 const KEY = 'bn.admin';
 // Lo que dura la cookie del admin (auth-service): la marca vence junto con ella, o el panel se abriría sin sesión.
-const SESSION_MS = 30 * 60 * 1000;
+const SESSION_MS = 2 * 60 * 60 * 1000;
 const EXPIRED = 'Tu sesión venció, ingresá de nuevo.';
 const listeners = new Set();
 let timer;

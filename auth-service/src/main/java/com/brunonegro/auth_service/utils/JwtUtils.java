@@ -20,8 +20,8 @@ import java.util.stream.Collectors;
 @Component
 public class JwtUtils {
 
-    // Token lifetime: 30 minutes
-    public static final long DURACION_TOKEN_MS = 30 * 60000;
+    // Token lifetime: 2 hours
+    public static final long DURACION_TOKEN_MS = 2 * 60 * 60000;
 
     private static final int MIN_KEY_LENGTH = 32;
 

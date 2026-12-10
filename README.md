@@ -1,5 +1,7 @@
 # Bruno Negro: e-commerce con microservicios (Spring Cloud + React)
 
+[![CI](https://github.com/FacuOlivieri/Bruno-Negro/actions/workflows/ci.yml/badge.svg)](https://github.com/FacuOlivieri/Bruno-Negro/actions/workflows/ci.yml)
+
 E-commerce de artículos eléctricos armado como **microservicios independientes** con Spring Boot y Spring Cloud, con una tienda web en React. Cubre clientes, catálogo de productos, carrito de compras y ventas. Cada servicio tiene su propia base de datos, se descubre por nombre a través de Eureka y se expone por un API Gateway.
 
 > Proyecto de portafolio en desarrollo. Es una **demostración**: no toma pedidos reales. Los endpoints de escritura están protegidos con JWT: un servicio de login (`auth-service`) emite los tokens y `client`, `product`, `cart` y `sale` los verifican. El cliente usa el suyo en "Mi cuenta", en el carrito y en la compra, y quien no tiene cuenta usa un token de invitado para armar el carrito y comprar: cada uno accede solo a lo propio. La sección [Estado y roadmap](#estado-y-roadmap) detalla qué está terminado y qué falta.
@@ -219,8 +221,8 @@ El diagrama muestra los campos principales; clientes y productos tienen además 
 
 **Seguridad: JWT, BCrypt y `@PreAuthorize`.** Dos servicios emiten tokens y cuatro los verifican con la misma clave (`PRIVATE_SEC_KEY`) y el mismo emisor (`USER_SEC`):
 
-- `auth-service`: `POST /auth/login` valida usuario y contraseña (BCrypt) y devuelve un JWT firmado con HMAC256 que dura 30 minutos. Es el login de los administradores; el token lleva el rol (`ROLE_ADMIN`) y los permisos (`READ`, `CREATE`, `UPDATE`, `DELETE`) en el claim `authorities`.
-- `client-service`: `POST /api/clients/loginRequest` valida el email y la contraseña del cliente (guardada con BCrypt) y devuelve `{ client, token }`. Ese token tiene el rol `ROLE_USER` y el subject `client-{id}`. Las contraseñas guardadas antes en texto plano se pasan a BCrypt solas en el primer ingreso.
+- `auth-service`: `POST /auth/login` valida usuario y contraseña (BCrypt) y devuelve un JWT firmado con HMAC256 que dura 2 horas. Es el login de los administradores; el token lleva el rol (`ROLE_ADMIN`) y los permisos (`READ`, `CREATE`, `UPDATE`, `DELETE`) en el claim `authorities`.
+- `client-service`: `POST /api/clients/loginRequest` valida el email y la contraseña del cliente (guardada con BCrypt) y devuelve `{ client, token }`. Ese token tiene el rol `ROLE_USER`, el subject `client-{id}` y también dura 2 horas. Las contraseñas guardadas antes en texto plano se pasan a BCrypt solas en el primer ingreso.
 - `client-service`, `product-service`, `cart-service` y `sale-service` verifican el token con `JwtTokenValidator`, un filtro stateless que va antes de `BasicAuthenticationFilter` y responde 401 si el token es inválido o está vencido. El filtro solo identifica a quien llama: la cadena deja pasar todo y **cada regla de acceso está en un `@PreAuthorize` en el método del controller**. `ControllerSecurityTest` (en `client`, `product` y `sale`) falla si algún método queda sin anotación.
 - `cart-service` y `sale-service` reenvían el header `Authorization` en sus llamadas Feign (`FeignAuthInterceptor`).
 - **La tienda no guarda tokens.** Los dos logins, además de devolver el JWT en el body (para curl, `npm run seed` y otros clientes), lo dejan en una cookie `HttpOnly`, `SameSite=Strict`, `Secure`, que dura lo mismo que el token: `bn_admin_token` y `bn_client_token`. Quien no tiene cuenta recibe de `client-service` (`POST /api/clients/guest`) un token de invitado (`guest-{uuid}`, rol `ROLE_GUEST`, 7 días) en `bn_guest_token`. Un filtro de `api-gateway` (`CookieAuthFilter`) la convierte en `Authorization: Bearer` solo donde hace falta: la del admin en las escrituras de `product-service` y en la lectura de ventas (`GET /api/sales/find/**`, solo ella: nunca entra al flujo de compra); la del cliente en `find/{id}`, `update/{id}`, `cart-service` y `sale-service` (en estos dos, si no hay cookie de cliente, la de invitado). Si el pedido ya trae `Authorization`, gana ese header.
@@ -334,6 +336,15 @@ cd product-service && ./mvnw test -Dtest="ProductServiceTest,CategoryServiceTest
 # Frontend: precios, filtros, validaciones y llamadas a la API
 cd frontend && npm test
 ```
+
+## Integración continua
+
+GitHub Actions (`.github/workflows/ci.yml`) corre en cada pull request, en cada push a `main` y a mano (*Run workflow*). Un push nuevo a la misma rama cancela la corrida anterior.
+
+- **Backend:** `./mvnw test` en cada uno de los ocho módulos, con Java 25 y un MySQL 8 descartable. `auth-service` todavía no tiene tests: ahí solo verifica que compile.
+- **Frontend:** `npm ci`, `npm test` y `npm run build` con Node 24, la versión de su Dockerfile.
+
+Las claves que aparecen en el workflow son de relleno para los tests, no secretos. `config-server` no se levanta: para `client-service` un servidor mínimo en el puerto 8888 responde una configuración vacía, así que la CI no prueba lo que sirve `config-data/`.
 
 ## Publicar en un servidor
 
