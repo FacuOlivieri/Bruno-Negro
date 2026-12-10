@@ -20,6 +20,9 @@ const SORTS = {
   'precio-desc': (a, b) => finalPrice(b) - finalPrice(a),
 };
 
+// Opciones del filtro "Marca" (tienda y admin): sin repetidos ni vacías.
+export const brandsOf = (products) => [...new Set(products.map((p) => p.brand).filter(Boolean))].sort();
+
 export function queryProducts(products, { q, category, brand, sort, page } = {}) {
   const needle = plain(q).trim();
   const matches = products
