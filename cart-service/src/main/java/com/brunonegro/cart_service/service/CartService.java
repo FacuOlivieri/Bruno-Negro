@@ -1,5 +1,6 @@
 package com.brunonegro.cart_service.service;
 
+import java.math.BigDecimal;
 import com.brunonegro.cart_service.dto.*;
 import com.brunonegro.cart_service.exception.CartNotFoundException;
 import com.brunonegro.cart_service.helper.PricesHelper;
@@ -182,7 +183,7 @@ public class CartService implements ICartService {
             }
 
             //Linea con el nombre y el subtotal del momento
-            double unitPrice = PricesHelper.calculatePriceWithDescount(product);
+            BigDecimal unitPrice = PricesHelper.calculatePriceWithDescount(product);
             recalculatedList.add(ProductDetailMapper.toDto(detail, product, unitPrice));
         }
 

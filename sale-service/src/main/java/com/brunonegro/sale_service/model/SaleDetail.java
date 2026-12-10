@@ -1,5 +1,6 @@
 package com.brunonegro.sale_service.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -27,14 +28,15 @@ public class SaleDetail {
     @Column(nullable = false)
     private int productQuantity;
 
-    @Column(nullable = false)
-    private double unitPrice;
+    @Column(precision = 15, scale = 2, nullable = false)
+    private BigDecimal unitPrice;
 
-    @Column(nullable = false)
-    private double subtotal;
+    @Column(precision = 15, scale = 2, nullable = false)
+    private BigDecimal subtotal;
 
     //Sin nullable = false ni primitivos: las ventas anteriores no tienen estos datos
-    private Double listPrice;
+    @Column(precision = 15, scale = 2)
+    private BigDecimal listPrice;
     private Float firstDescount;
     private Float secondDescount;
     private Float thirdDescount;

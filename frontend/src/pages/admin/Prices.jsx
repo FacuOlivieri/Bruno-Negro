@@ -3,7 +3,7 @@ import { updateBulkDiscounts, updateBulkPrices } from '../../api/products';
 import ConfirmDialog from '../../components/ConfirmDialog';
 import { Loading, Message } from '../../components/ui';
 import { brandsOf, titleCase } from '../../lib/catalog';
-import { finalPrice, money, round2 } from '../../lib/price';
+import { applyPercentages, finalPrice, money } from '../../lib/price';
 import { toNumber, validateBulkDiscounts, validateBulkPrice } from '../../lib/validate';
 import { useCatalog } from '../../state/catalog';
 
@@ -53,7 +53,7 @@ export default function Prices() {
         title: value > 0 ? '¿Subir los precios?' : '¿Bajar los precios?',
         summary: `${value > 0 ? 'Sube' : 'Baja'} un ${Math.abs(value)}% el precio de lista.`,
         before: sample.unitPrice,
-        after: round2(sample.unitPrice * (1 + value / 100)),
+        after: applyPercentages(sample.unitPrice, [value]),
         sample,
         run: () => updateBulkPrices(target, value),
         clear: () => setPercentage(''),

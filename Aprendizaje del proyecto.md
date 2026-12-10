@@ -109,3 +109,15 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - MySQL compara texto sin distinguir mayúsculas y el panel sí las distingue: la marca se vuelve a filtrar en Java.
 
 **Para la próxima:** guardar en la venta desde el principio todo lo que explica el precio; lo que no se congeló no se puede reconstruir.
+
+## Importes en BigDecimal
+
+**Problema:** los precios eran `double`, y el factor del descuento se calculaba en `float`: 1.000.000 con 10% de descuento daba 899.999,98.
+
+**Solución:**
+- Importes en `BigDecimal` y columnas `DECIMAL(15,2)`. El redondeo sigue donde estaba (HALF_UP al final del precio unitario, del subtotal y del total) y el porcentaje se convierte con `Float.toString`, sin pasar por binario.
+- `ddl-auto: update` no cambia tipos: las bases existentes se migran con `scripts/migrar-importes-decimal.sql`.
+- Al dejar de ser primitivo, un campo obligatorio pasa a aceptar `null`: se conserva el 400 con `@JsonSetter(nulls = Nulls.FAIL)`.
+- Pendiente: `frontend/src/lib/price.js` todavía imita al `float` viejo y la vista previa de precios puede diferir en centavos.
+
+**Para la próxima:** la plata va en `BigDecimal` desde la primera entidad; cambiar el tipo después obliga a migrar la base.

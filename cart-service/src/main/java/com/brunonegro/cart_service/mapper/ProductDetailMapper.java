@@ -1,5 +1,6 @@
 package com.brunonegro.cart_service.mapper;
 
+import java.math.BigDecimal;
 import com.brunonegro.cart_service.dto.ProductDetailDTO;
 import com.brunonegro.cart_service.dto.ProductDTO;
 import com.brunonegro.cart_service.helper.PricesHelper;
@@ -21,7 +22,7 @@ public class ProductDetailMapper {
     }
 
     //Mapea el detalle y le agrega el nombre del product-service y el precio ya calculado
-    public static ProductDetailDTO toDto(ProductDetail productDetail, ProductDTO product, double unitPrice) {
+    public static ProductDetailDTO toDto(ProductDetail productDetail, ProductDTO product, BigDecimal unitPrice) {
         ProductDetailDTO dto = toDto(productDetail);
         dto.setProductName(product.getProductName());
         dto.setUnitPrice(unitPrice);
@@ -38,8 +39,8 @@ public class ProductDetailMapper {
     public static ProductDetailDTO toUnavailableDto(ProductDetail productDetail) {
         ProductDetailDTO dto = toDto(productDetail);
         dto.setProductName("Producto no disponible");
-        dto.setUnitPrice(0);
-        dto.setSubtotal(0);
+        dto.setUnitPrice(BigDecimal.ZERO);
+        dto.setSubtotal(BigDecimal.ZERO);
         dto.setAvailable(false);
         return dto;
     }

@@ -1,5 +1,6 @@
 package com.brunonegro.product_service.model;
 
+import java.math.BigDecimal;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -16,7 +17,8 @@ public class Product {
     private String code;
     private String productName;
     private String description;
-    private double unitPrice;
+    @Column(precision = 15, scale = 2, nullable = false)
+    private BigDecimal unitPrice;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "id_category", nullable = false)

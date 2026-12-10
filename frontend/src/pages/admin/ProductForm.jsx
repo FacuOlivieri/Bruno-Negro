@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { createProduct, updateProduct, uploadImage } from '../../api/products';
 import { Loading, Message, ProductPhoto } from '../../components/ui';
 import { titleCase } from '../../lib/catalog';
-import { finalPrice, money } from '../../lib/price';
+import { finalPrice, money, round2 } from '../../lib/price';
 import { toNumber, validateImageFile, validateProduct } from '../../lib/validate';
 import { useCatalog } from '../../state/catalog';
 
@@ -119,7 +119,8 @@ function Form({ product, products, categories, reload }) {
   const price = toNumber(values.unitPrice);
   const preview = price > 0 && DISCOUNTS.every(([n]) => { const d = percent(values[n]); return d >= 0 && d <= 100; })
     ? finalPrice({
-      unitPrice: price, firstDescount: percent(values.firstDescount),
+      // El backend guarda el precio con dos decimales: la vista previa parte de ese mismo valor.
+      unitPrice: round2(price), firstDescount: percent(values.firstDescount),
       secondDescount: percent(values.secondDescount), thirdDescount: percent(values.thirdDescount),
     })
     : null;

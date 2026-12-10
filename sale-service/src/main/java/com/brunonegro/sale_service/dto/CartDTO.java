@@ -1,5 +1,6 @@
 package com.brunonegro.sale_service.dto;
 
+import java.math.BigDecimal;
 import lombok.*;
 
 import java.util.List;
@@ -10,6 +11,6 @@ public class CartDTO {
     private Long idCart;
     private Long idUser;
     private List<ProductDetailDTO> productList;
-    private double total;
+    private BigDecimal total;
 
 }

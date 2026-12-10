@@ -278,6 +278,26 @@ npm run dev       # http://localhost:5173
 
 Más detalles en [`frontend/README.md`](frontend/README.md).
 
+### Instalación anterior: pasar los importes a `DECIMAL`
+
+Solo para una base creada cuando los precios eran `double`; una instalación nueva ya nace bien. `ddl-auto: update` no cambia el tipo de una columna existente, así que se hace una vez con [`scripts/migrar-importes-decimal.sql`](scripts/migrar-importes-decimal.sql). Desde la raíz del proyecto, con el contenedor `mysql` levantado:
+
+```bash
+docker compose build
+docker compose stop product-service cart-service sale-service
+
+# Todo encadenado con &&: si un paso falla, no sigue (no migra sin respaldo ni levanta a medio migrar)
+# 1. Respaldo, fuera del repo (tiene datos de compradores)
+docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction --databases BN_productos BN_ventas --result-file=/tmp/antes-decimal.sql' &&
+docker compose cp mysql:/tmp/antes-decimal.sql ../antes-decimal.sql &&
+# 2. Migración
+docker compose cp scripts/migrar-importes-decimal.sql mysql:/tmp/migrar.sql &&
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/migrar.sql' &&
+docker compose up -d
+```
+
+Los valores se conservan redondeados a 2 decimales (`0.30000000000000004` queda en `0.30`). Para volver atrás, restaurar el respaldo (ver "Restaurar" en [Publicar en un servidor](#publicar-en-un-servidor)).
+
 ### Sin Docker
 
 Requisitos: **JDK 25** y **MySQL** en `localhost:3306`. Las bases se crean solas (`createDatabaseIfNotExist=true`) y las tablas con `ddl-auto: update`. Por defecto se conecta como `root` sin contraseña; para cambiarlo, definir `DB_USER` y `DB_PASSWORD`.
@@ -398,6 +418,8 @@ Pensado para una **demo pública**, no para vender: no hay cobro, y los carritos
    2. `git pull`
    3. `docker compose build`
    4. `docker compose up -d`
+
+   Si la base es anterior a los importes en `DECIMAL`, correr antes de levantar [la migración](#instalación-anterior-pasar-los-importes-a-decimal).
 
    Las bases y el certificado viven en volúmenes y sobreviven. No usar `docker compose down -v`: borra la base, las fotos y el certificado. Para volver atrás: `git checkout <commit anterior>`, `docker compose build` y `docker compose up -d`. Ojo: con `ddl-auto: update` Hibernate agrega tablas y columnas pero no las deshace, así que un cambio de esquema no se revierte volviendo al código viejo; si hace falta, restaurar las bases desde el respaldo de antes de actualizar.
 10. **Qué mirar.** `docker stats` (memoria de cada JVM: un servicio que se reinicia en bucle suele tener un secreto débil o estar sin memoria), `docker compose logs --tail 100 <servicio>` y el panel de Eureka por túnel SSH (`ssh -L 8761:127.0.0.1:8761 usuario@servidor`).
@@ -580,6 +602,7 @@ Bruno-Negro/
 ├── config-server/      Servidor de configuración (integrado solo en client-service)
 ├── config-data/        Archivos que sirve config-server
 ├── frontend/           Tienda web (React + Vite)
+├── scripts/            Migraciones de base que se corren a mano
 └── docker-compose.yml
 ```
 
