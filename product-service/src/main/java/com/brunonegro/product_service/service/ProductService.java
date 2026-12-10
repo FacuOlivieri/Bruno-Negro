@@ -1,9 +1,12 @@
 package com.brunonegro.product_service.service;
 
+import com.brunonegro.product_service.dto.BulkDiscountRequestDTO;
+import com.brunonegro.product_service.dto.BulkPriceRequestDTO;
 import com.brunonegro.product_service.dto.ProductDTO;
 import com.brunonegro.product_service.dto.ProductRequestDTO;
 import com.brunonegro.product_service.dto.ProductSummaryDTO;
 import com.brunonegro.product_service.exception.CategoryNotFoundException;
+import com.brunonegro.product_service.exception.InvalidBulkUpdateException;
 import com.brunonegro.product_service.exception.InvalidCategoryException;
 import com.brunonegro.product_service.exception.ProductNotFoundException;
 import com.brunonegro.product_service.mapper.ProductMapper;
@@ -16,6 +19,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 
 @Service
@@ -123,6 +128,82 @@ public class ProductService implements IProductService {
             throw new ProductNotFoundException(id);
         }
         productRepository.deleteById(id);
+    }
+
+    @Override
+    @Transactional
+    public int updatePrices(BulkPriceRequestDTO request) {
+        Double percentage = request.getPercentage();
+        if (percentage == null || !Double.isFinite(percentage) || percentage == 0 || percentage <= -100) {
+            throw new InvalidBulkUpdateException("El porcentaje debe ser distinto de 0 y mayor que -100");
+        }
+
+        List<Product> products = findBulkTargets(request.getIdCategory(), request.getBrand());
+        for (Product product : products) {
+            double newPrice = adjustPrice(product.getUnitPrice(), percentage);
+            //Una rebaja muy grande puede redondear a 0: se rechaza todo el cambio
+            if (newPrice <= 0) {
+                throw new InvalidBulkUpdateException("El producto " + product.getCode() + " quedaria sin precio");
+            }
+            product.setUnitPrice(newPrice);
+        }
+        productRepository.saveAll(products);
+        return products.size();
+    }
+
+    @Override
+    @Transactional
+    public int updateDiscounts(BulkDiscountRequestDTO request) {
+        Float first = request.getFirstDescount();
+        Float second = request.getSecondDescount();
+        Float third = request.getThirdDescount();
+        if (first == null && second == null && third == null) {
+            throw new InvalidBulkUpdateException("Carga al menos un descuento");
+        }
+        validateDiscount(first);
+        validateDiscount(second);
+        validateDiscount(third);
+
+        List<Product> products = findBulkTargets(request.getIdCategory(), request.getBrand());
+        for (Product product : products) {
+            if (first != null) product.setFirstDescount(first);
+            if (second != null) product.setSecondDescount(second);
+            if (third != null) product.setThirdDescount(third);
+        }
+        productRepository.saveAll(products);
+        return products.size();
+    }
+
+    //Precio de lista nuevo: aplica el porcentaje (positivo sube, negativo baja) y redondea a 2 decimales HALF_UP
+    private double adjustPrice(double price, double percentage) {
+        return BigDecimal.valueOf(price * (1 + percentage / 100))
+                .setScale(2, RoundingMode.HALF_UP)
+                .doubleValue();
+    }
+
+    //null significa "no tocar"; la comparacion negada tambien rechaza NaN
+    private void validateDiscount(Float discount) {
+        if (discount != null && !(discount >= 0 && discount <= 100)) {
+            throw new InvalidBulkUpdateException("Los descuentos van de 0 a 100");
+        }
+    }
+
+    //Productos de una categoria o de una marca (exacta, como el filtro del panel), nunca las dos
+    private List<Product> findBulkTargets(Integer idCategory, String brand) {
+        boolean byBrand = brand != null && !brand.isBlank();
+        if (byBrand == (idCategory != null)) {
+            throw new InvalidBulkUpdateException("Elegi una categoria o una marca, solo una");
+        }
+
+        //MySQL compara sin distinguir mayusculas y el panel si las distingue: se vuelve a filtrar
+        List<Product> products = byBrand
+                ? productRepository.findAllByBrand(brand).stream().filter(p -> brand.equals(p.getBrand())).toList()
+                : productRepository.findProductsByCategory(findCategoryOrThrow(idCategory));
+
+        if (products.isEmpty()) {
+            throw new ProductNotFoundException("No hay productos con esa categoria o marca");
+        }
+        return products;
     }
 
     private Product findEntityOrThrow(int id) {

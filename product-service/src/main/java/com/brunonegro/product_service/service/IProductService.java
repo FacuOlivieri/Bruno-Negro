@@ -1,5 +1,7 @@
 package com.brunonegro.product_service.service;
 
+import com.brunonegro.product_service.dto.BulkDiscountRequestDTO;
+import com.brunonegro.product_service.dto.BulkPriceRequestDTO;
 import com.brunonegro.product_service.dto.ProductDTO;
 import com.brunonegro.product_service.dto.ProductRequestDTO;
 import com.brunonegro.product_service.dto.ProductSummaryDTO;
@@ -27,4 +29,9 @@ public interface IProductService {
     ProductDTO update(int id, ProductRequestDTO request);
 
     void delete(int id);
+
+    //Devuelven cuantos productos cambiaron
+    int updatePrices(BulkPriceRequestDTO request);
+
+    int updateDiscounts(BulkDiscountRequestDTO request);
 }

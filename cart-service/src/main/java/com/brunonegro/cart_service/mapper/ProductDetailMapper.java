@@ -26,6 +26,10 @@ public class ProductDetailMapper {
         dto.setProductName(product.getProductName());
         dto.setUnitPrice(unitPrice);
         dto.setSubtotal(PricesHelper.calculateSubtotal(unitPrice, productDetail.getProductQuantity()));
+        dto.setListPrice(product.getUnitPrice());
+        dto.setFirstDescount(product.getFirstDescount());
+        dto.setSecondDescount(product.getSecondDescount());
+        dto.setThirdDescount(product.getThirdDescount());
         dto.setAvailable(true);
         return dto;
     }

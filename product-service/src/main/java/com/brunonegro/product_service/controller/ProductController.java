@@ -1,5 +1,7 @@
 package com.brunonegro.product_service.controller;
 
+import com.brunonegro.product_service.dto.BulkDiscountRequestDTO;
+import com.brunonegro.product_service.dto.BulkPriceRequestDTO;
 import com.brunonegro.product_service.dto.ProductDTO;
 import com.brunonegro.product_service.dto.ProductRequestDTO;
 import com.brunonegro.product_service.dto.ProductSummaryDTO;
@@ -102,6 +104,21 @@ public class ProductController {
     @ResponseStatus(HttpStatus.OK)
     public ProductDTO update(@PathVariable int id, @RequestBody ProductRequestDTO request) {
         return productService.update(id, request);
+    }
+
+    //Cambios masivos por categoria o marca: devuelven cuantos productos cambiaron
+    @PutMapping("/bulk/prices")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.OK)
+    public int updatePrices(@RequestBody BulkPriceRequestDTO request) {
+        return productService.updatePrices(request);
+    }
+
+    @PutMapping("/bulk/discounts")
+    @PreAuthorize("hasRole('ADMIN')")
+    @ResponseStatus(HttpStatus.OK)
+    public int updateDiscounts(@RequestBody BulkDiscountRequestDTO request) {
+        return productService.updateDiscounts(request);
     }
 
     @DeleteMapping("/delete/{id}")

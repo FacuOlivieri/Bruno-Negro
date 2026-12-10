@@ -98,3 +98,14 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - Las fotos y sus textos viven en un único módulo (`src/lib/home.js`) para cambiarlas sin tocar componentes.
 
 **Para la próxima:** definir la ruta del inicio desde el principio; moverla después obliga a revisar cada enlace a `/`.
+
+## Cambios masivos de precios y foto completa en la venta
+
+**Problema:** actualizar una marca o categoría era producto por producto, y la venta solo guardaba el precio final: no se podía saber de qué lista y descuentos salía.
+
+**Solución:**
+- `PUT /api/products/bulk/prices` y `/bulk/discounts` cambian todo en una transacción. En descuentos, vacío no se toca y 0 lo quita.
+- La venta congela precio de lista y los 3 descuentos. Son columnas que admiten `null`: las ventas viejas no los tienen.
+- MySQL compara texto sin distinguir mayúsculas y el panel sí las distingue: la marca se vuelve a filtrar en Java.
+
+**Para la próxima:** guardar en la venta desde el principio todo lo que explica el precio; lo que no se congeló no se puede reconstruir.

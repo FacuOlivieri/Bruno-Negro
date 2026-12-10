@@ -13,6 +13,7 @@ public interface IProductRepository extends JpaRepository<Product, Integer> {
     Optional<Product> findByCode(String code);
     List<Product> findAllByBrandAndCategory_Name(String brand, String categoryName);
     List<Product> findProductsByCategory(Category category);
+    List<Product> findAllByBrand(String brand);
     boolean existsByCategory_IdCategory(Integer idCategory);
 
 
