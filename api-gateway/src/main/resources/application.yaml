@@ -2,6 +2,11 @@ spring:
   application:
     name: api-gateway
 
+  # El gateway no sirve archivos propios: sin esto la pantalla vacía de Swagger queda en /webjars aunque esté apagado
+  web:
+    resources:
+      add-mappings: false
+
   cloud:
     gateway:
       server:
@@ -41,3 +46,26 @@ eureka:
   client:
     service-url:
       defaultZone: http://${EUREKA_USER:eureka}:${EUREKA_PASSWORD}@localhost:8761/eureka
+
+# Documentación de la API: apagada salvo que se pida con SWAGGER_ENABLED=true
+# Una sola pantalla (/swagger-ui.html) que junta la de cada servicio por las rutas del gateway
+# springdoc se enciende con cualquier valor que no sea "false" (0, no, vacío): solo "true" pasa por este mapa
+swagger:
+  switch:
+    "true": true
+springdoc:
+  api-docs:
+    enabled: ${swagger.switch.${SWAGGER_ENABLED:false}:false}
+  swagger-ui:
+    enabled: ${swagger.switch.${SWAGGER_ENABLED:false}:false}
+    urls:
+      - name: Productos
+        url: /product-service/v3/api-docs
+      - name: Carritos
+        url: /cart-service/v3/api-docs
+      - name: Ventas
+        url: /sale-service/v3/api-docs
+      - name: Clientes
+        url: /client-service/v3/api-docs
+      - name: Ingreso del administrador
+        url: /auth-service/v3/api-docs

@@ -18,7 +18,15 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import com.brunonegro.auth_service.config.OpenApiConfig.RateLimitResponse;
+import com.brunonegro.auth_service.exception.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
+@Tag(name = "Ingreso del administrador", description = "Entrar y salir del panel de administración")
 @RestController
 public class AuthenticationController {
 
@@ -29,6 +37,15 @@ public class AuthenticationController {
     @Value("${COOKIE_SECURE:true}")
     private boolean cookieSecure;
 
+    @Operation(summary = "Ingresar como administrador",
+            description = "Se envían usuario y contraseña. Devuelve la llave de acceso (token).")
+    @ApiResponse(responseCode = "200", description = "Ingreso correcto")
+    @ApiResponse(responseCode = "400", description = "Los datos enviados no se pueden leer",
+            content = @Content)
+    @ApiResponse(responseCode = "401", description = "El usuario o la contraseña no son correctos, o la cuenta está bloqueada",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    @ApiResponse(responseCode = "429", description = "Demasiados intentos seguidos: hay que esperar unos minutos",
+            content = @Content(schema = @Schema(implementation = RateLimitResponse.class)))
     @PostMapping("/auth/login")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.OK)
@@ -40,6 +57,9 @@ public class AuthenticationController {
     }
 
     // The browser cannot delete an HttpOnly cookie. DELETE, so another site cannot trigger it with a form
+    @Operation(summary = "Cerrar la sesión",
+            description = "Borra la llave de acceso guardada en el navegador.")
+    @ApiResponse(responseCode = "204", description = "Sesión cerrada")
     @DeleteMapping("/auth/logout")
     @PreAuthorize("permitAll()")
     @ResponseStatus(HttpStatus.NO_CONTENT)
