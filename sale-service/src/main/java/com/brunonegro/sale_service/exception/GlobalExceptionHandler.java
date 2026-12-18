@@ -37,6 +37,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, exception.getMessage());
     }
 
+    //Dos pedidos a la vez por el mismo carrito: la base acepto uno solo
+    @ExceptionHandler(SaleAlreadyRegisteredException.class)
+    public ResponseEntity<ErrorHandler> handleSaleAlreadyRegistered(SaleAlreadyRegisteredException exception, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, exception.getMessage());
+    }
+
     //////////////////////////////////////////   400   //////////////////////////////////////////
 
     @ExceptionHandler(EmptyCartException.class)

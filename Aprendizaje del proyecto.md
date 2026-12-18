@@ -145,3 +145,14 @@ Cambios estructurales y qué problema resolvió cada uno, para reutilizar en otr
 - `mvnw` commiteado desde Windows queda sin permiso de ejecución: el workflow hace `chmod +x`. Los finales de línea ya los fija `.gitattributes` (`eol=lf`).
 
 **Para la próxima:** armar la CI con el primer test, y probarla en un contenedor Linux sobre una copia limpia: en Windows no se ven los problemas de permisos.
+
+## Una compra, una sola venta
+
+**Problema:** la venta y el carrito viven en bases distintas. Si fallaba el vaciado, o si se confirmaba desde dos pestañas, el mismo carrito generaba dos ventas.
+
+**Solución:**
+- El carrito lleva una `purchaseKey` (UUID) que se renueva cada vez que cambia su contenido. La venta la guarda con restricción única.
+- Si la clave ya tiene venta, `sale-service` devuelve esa y reintenta vaciar el carrito. Si dos pedidos llegan a la vez, la base rechaza el segundo y sale un `409`.
+- La clave la genera el servidor: si la generara el navegador, cada pestaña tendría la suya.
+
+**Para la próxima:** buscar antes de guardar no evita duplicados; lo que los evita es una restricción única en la base.

@@ -8,6 +8,8 @@ import { validateBuyer } from '../lib/validate';
 import { Loading, Message } from '../components/ui';
 import { FIELDS } from './Account';
 
+const UNCERTAIN = 'Es posible que tu pedido ya se haya registrado. No lo cargues de nuevo sin consultarnos.';
+
 // Mismos largos máximos que el backend (BuyerDTO).
 const BUYER_FIELDS = { firstName: 100, surname: 100, email: 254, cellPhone: 30, address: 200 };
 
@@ -17,6 +19,8 @@ export default function Checkout() {
   const [sale, setSale] = useState(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  // La respuesta se perdió o el servidor falló: no se sabe si la venta quedó registrada.
+  const [uncertain, setUncertain] = useState(false);
   const [errors, setErrors] = useState({});
   const inFlight = useRef(false);
 
@@ -37,11 +41,13 @@ export default function Checkout() {
       return;
     }
     inFlight.current = true;
+    setUncertain(false);
     setSending(true);
     try {
       setSale(await createSale(cart.idCart, buyer));
       window.scrollTo(0, 0);
     } catch (failure) {
+      setUncertain(failure.status === 0 || failure.status >= 500);
       // 400: el backend dice qué dato está mal. 409: hay productos que ya no están disponibles.
       setError(failure.status === 400 || failure.status === 409 ? failure.message : 'No pudimos confirmar el pedido. Revisá tu carrito antes de volver a intentar.');
     } finally {
@@ -66,7 +72,7 @@ export default function Checkout() {
   if (status === 'error') {
     return (
       <Message title="No pudimos cargar tu carrito" alert>
-        {error && <p>{error}</p>}
+        {error && <p>{uncertain ? UNCERTAIN : error}</p>}
         <button type="button" className="button" onClick={reload}>Reintentar</button>
       </Message>
     );
@@ -75,7 +81,7 @@ export default function Checkout() {
   if (!cart?.productList.length) {
     return (
       <Message title="No hay nada para confirmar">
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <p className="error" role="alert">{uncertain ? UNCERTAIN : error}</p>}
         <Link className="button" to="/productos">Ver el catálogo</Link>
       </Message>
     );

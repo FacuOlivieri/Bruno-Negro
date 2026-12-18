@@ -39,6 +39,7 @@ public final class CartMapper {
                 .idUser(cart.getIdUser())
                 .productList(productList)
                 .total(total)
+                .purchaseKey(cart.getPurchaseKey())
                 .build();
     }
 

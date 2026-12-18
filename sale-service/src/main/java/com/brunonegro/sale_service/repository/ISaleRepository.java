@@ -4,6 +4,10 @@ import com.brunonegro.sale_service.model.Sale;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.Optional;
+
 @Repository
 public interface ISaleRepository extends JpaRepository<Sale, Long> {
+
+    Optional<Sale> findByPurchaseKey(String purchaseKey);
 }
