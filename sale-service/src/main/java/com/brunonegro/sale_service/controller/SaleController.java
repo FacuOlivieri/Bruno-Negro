@@ -63,7 +63,8 @@ public class SaleController {
 
     // Clients and guests both buy. cart-service decides whose cart it is: the forwarded token only reads (and empties) the caller's own cart
     @Operation(summary = "Confirmar una compra",
-            description = "Convierte un carrito en una venta con los datos de quien compra, y vacía el carrito.")
+            description = "Convierte un carrito en una venta con los datos de quien compra, y vacía el carrito. "
+                    + "Si ese mismo contenido ya se compró, devuelve la venta existente.")
     @SecurityRequirement(name = "bearerAuth")
     @ApiResponse(responseCode = "201", description = "Compra registrada")
     @ApiResponse(responseCode = "400", description = "El carrito está vacío o faltan datos del comprador",
@@ -74,7 +75,7 @@ public class SaleController {
             content = @Content)
     @ApiResponse(responseCode = "404", description = "No existe ese carrito",
             content = @Content(schema = @Schema(implementation = ErrorHandler.class)))
-    @ApiResponse(responseCode = "409", description = "Un producto del carrito ya no está disponible",
+    @ApiResponse(responseCode = "409", description = "Un producto del carrito ya no está disponible, o el pedido ya se registró",
             content = @Content(schema = @Schema(implementation = ErrorHandler.class)))
     @ApiResponse(responseCode = "429", description = "Demasiados intentos seguidos: hay que esperar unos minutos",
             content = @Content(schema = @Schema(implementation = RateLimitResponse.class)))

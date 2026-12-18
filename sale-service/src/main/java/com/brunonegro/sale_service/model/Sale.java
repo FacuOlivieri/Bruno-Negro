@@ -14,8 +14,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
+@Table(uniqueConstraints = @UniqueConstraint(name = Sale.PURCHASE_KEY_CONSTRAINT, columnNames = "purchaseKey"))
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor
 public class Sale {
+
+    public static final String PURCHASE_KEY_CONSTRAINT = "uk_sale_purchase_key";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,6 +26,9 @@ public class Sale {
     private LocalDate saleDate;
 
     private Long idCart;
+    //Clave del contenido del carrito comprado: unica, para que no se registre dos veces. Null en las ventas viejas
+    @Column(length = 36)
+    private String purchaseKey;
     //Null si compro un invitado
     private Long IdClient;
     @Column(precision = 15, scale = 2, nullable = false)

@@ -12,5 +12,7 @@ public class CartDTO {
     private Long idUser;
     private List<ProductDetailDTO> productList;
     private BigDecimal total;
+    //Cambia cada vez que cambia el contenido del carrito. Null si es un carrito viejo que todavia no cambio
+    private String purchaseKey;
 
 }

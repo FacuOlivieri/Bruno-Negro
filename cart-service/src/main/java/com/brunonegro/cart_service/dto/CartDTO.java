@@ -16,4 +16,5 @@ public class CartDTO {
     private Long idUser;
     private List<ProductDetailDTO> productList;
     private BigDecimal total;
+    private String purchaseKey;
 }

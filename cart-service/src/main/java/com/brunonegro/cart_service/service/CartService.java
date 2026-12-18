@@ -90,6 +90,7 @@ public class CartService implements ICartService {
                 newCart.setGuestId(username);
             }
             newCart.setProductList(new ArrayList<>());
+            newCart.renewPurchaseKey();
             cartRepository.save(newCart);
 
             return recalculate(newCart);
@@ -114,6 +115,7 @@ public class CartService implements ICartService {
 
         //orphanRemoval = true -> clear() alcanza para que se borren las lineas en la BD
         clientCart.getProductList().clear();
+        clientCart.renewPurchaseKey();
         cartRepository.save(clientCart);
     }
 
@@ -135,6 +137,7 @@ public class CartService implements ICartService {
         } else {
             clientCart.getProductList().add(buildDetail(clientCart, productRequest));
         }
+        clientCart.renewPurchaseKey();
 
         reindexDetails(clientCart.getProductList());
 
@@ -154,6 +157,7 @@ public class CartService implements ICartService {
 
         //orphanRemoval = true -> sacarlo de la lista alcanza para que se borre en la BD
         clientCart.getProductList().remove(detailToRemove);
+        clientCart.renewPurchaseKey();
 
         reindexDetails(clientCart.getProductList());
 

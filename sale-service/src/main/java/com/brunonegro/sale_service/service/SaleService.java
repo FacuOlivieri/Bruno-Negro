@@ -5,6 +5,7 @@ import com.brunonegro.sale_service.dto.CartDTO;
 import com.brunonegro.sale_service.dto.ProductDetailDTO;
 import com.brunonegro.sale_service.dto.SaleDTO;
 import com.brunonegro.sale_service.exception.EmptyCartException;
+import com.brunonegro.sale_service.exception.SaleAlreadyRegisteredException;
 import com.brunonegro.sale_service.exception.SaleNotFoundException;
 import com.brunonegro.sale_service.exception.UnavailableProductException;
 import com.brunonegro.sale_service.mapper.SaleMapper;
@@ -12,9 +13,9 @@ import com.brunonegro.sale_service.model.Sale;
 import com.brunonegro.sale_service.repository.ICartAPI;
 import com.brunonegro.sale_service.repository.ISaleRepository;
 import com.brunonegro.sale_service.validator.CartValidator;
-import feign.FeignException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Service
@@ -69,17 +71,28 @@ public class SaleService implements ISaleService {
     @Transactional
     public SaleDTO save(Long idCart, BuyerDTO buyer) {
         CartDTO foundCart = cartValidator.findOrThrow(idCart);
+
+        //La compra ya se registro pero el carrito no llego a vaciarse: se devuelve esa venta y se reintenta el vaciado
+        if (foundCart.getPurchaseKey() != null) {
+            Optional<Sale> registered = saleRepository.findByPurchaseKey(foundCart.getPurchaseKey());
+            if (registered.isPresent()) {
+                clearCartAfterCommit(idCart);
+                return SaleMapper.toDto(registered.get());
+            }
+        }
+
         validateNotEmpty(foundCart, idCart);
         validateAllAvailable(foundCart);
 
         Sale sale = new Sale();
         sale.setIdCart(idCart);
+        sale.setPurchaseKey(foundCart.getPurchaseKey());
         sale.setSaleDate(LocalDate.now());
         applyBuyer(sale, buyer);
         applyCartSnapshot(sale, foundCart);
 
         //save devuelve la entidad ya con su id: no hace falta volver a buscarla
-        Sale savedSale = saleRepository.save(sale);
+        Sale savedSale = saveOnce(sale);
 
         clearCartAfterCommit(idCart);
 
@@ -116,6 +129,20 @@ public class SaleService implements ISaleService {
         Sale updatedSale = saleRepository.save(saleToUpdate);
 
         return SaleMapper.toDto(updatedSale);
+    }
+
+
+    //Dos pedidos a la vez pueden no encontrar la venta del otro: la restriccion unica de la base deja pasar uno solo
+    private Sale saveOnce(Sale sale) {
+        try {
+            return saleRepository.saveAndFlush(sale);
+        } catch (DataIntegrityViolationException e) {
+            String cause = e.getMostSpecificCause().getMessage();
+            if (cause != null && cause.contains(Sale.PURCHASE_KEY_CONSTRAINT)) {
+                throw new SaleAlreadyRegisteredException();
+            }
+            throw e;
+        }
     }
 
 
@@ -163,7 +190,7 @@ public class SaleService implements ISaleService {
      * El carrito vive en otra base: no hay una transaccion que cubra venta y carrito juntos.
      * Por eso se vacia recien DESPUES del commit de la venta:
      *  - si el commit falla, nunca se llega a vaciar -> el cliente no pierde su carrito.
-     *  - si cart-service falla, la venta ya quedo guardada con su foto -> se loguea y no se revierte.
+     *  - si el vaciado falla por lo que sea, la venta ya quedo guardada con su foto -> se loguea y no se revierte.
      */
     private void clearCartAfterCommit(Long idCart) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -171,7 +198,7 @@ public class SaleService implements ISaleService {
             public void afterCommit() {
                 try {
                     cartAPI.clear(idCart);
-                } catch (FeignException e) {
+                } catch (RuntimeException e) {
                     log.warn("Sale saved but cart {} could not be cleared: {}", idCart, e.getMessage());
                 }
             }

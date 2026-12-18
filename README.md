@@ -300,6 +300,18 @@ docker compose up -d
 
 Los valores se conservan redondeados a 2 decimales (`0.30000000000000004` queda en `0.30`). Para volver atrás, restaurar el respaldo (ver "Restaurar" en [Publicar en un servidor](#publicar-en-un-servidor)).
 
+### Instalación anterior: clave de compra en los carritos
+
+Cada carrito lleva una clave que cambia con su contenido, y una venta no puede repetirla: así una compra no se registra dos veces. Los carritos anteriores no la tienen y quedan sin esa protección hasta que cambien. Para dársela, una vez:
+
+```bash
+docker compose up -d --build cart-service
+# Esperar a que arranque: Hibernate crea la columna. Si el script dice "Unknown column", repetirlo en unos segundos
+docker compose cp scripts/clave-de-compra-carritos.sql mysql:/tmp/clave.sql &&
+docker compose exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" < /tmp/clave.sql' &&
+docker compose up -d --build sale-service frontend
+```
+
 ### Sin Docker
 
 Requisitos: **JDK 25** y **MySQL** en `localhost:3306`. Las bases se crean solas (`createDatabaseIfNotExist=true`) y las tablas con `ddl-auto: update`. Por defecto se conecta como `root` sin contraseña; para cambiarlo, definir `DB_USER` y `DB_PASSWORD`.
@@ -523,7 +535,7 @@ El token se manda en las rutas protegidas con `Authorization: Bearer <token>` (l
 |---|---|---|---|
 | GET | `/api/sales/find/all` | ADMIN | Todas las ventas, con `clientData` (los datos que dejó el comprador; vacío en las ventas viejas). Sin ventas devuelve `[]` |
 | GET | `/api/sales/find/{id}` | ADMIN | Venta por id |
-| POST | `/api/sales/create?idCarrito=` | token (cliente, invitado o ADMIN; el carrito tiene que ser suyo) | Registrar venta desde un carrito. Cuerpo: `{ firstName, surname, email, cellPhone, address }`, todos obligatorios (`400` con el motivo si falta alguno o el email no es válido; `400` si el carrito está vacío; `409` si tiene productos que ya no están disponibles) |
+| POST | `/api/sales/create?idCarrito=` | token (cliente, invitado o ADMIN; el carrito tiene que ser suyo) | Registrar venta desde un carrito. Cuerpo: `{ firstName, surname, email, cellPhone, address }`, todos obligatorios (`400` con el motivo si falta alguno o el email no es válido; `400` si el carrito está vacío; `409` si tiene productos que ya no están disponibles o si el mismo pedido llegó dos veces a la vez). Repetir la compra del mismo contenido devuelve la venta ya registrada |
 | PUT | `/api/sales/update/{idSale}` | ADMIN | Recalcular la venta desde un carrito (conserva los datos del comprador) |
 | DELETE | `/api/sales/delete/{idSale}` | ADMIN | Eliminar |
 
